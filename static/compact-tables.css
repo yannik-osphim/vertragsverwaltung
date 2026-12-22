@@ -1,5 +1,16 @@
 /* Lucide 0.468.0 icons are bundled locally; see vendor/lucide/LICENSE. */
 .table-icon { display: inline-block; flex: 0 0 auto; width: 18px; height: 18px; background: currentColor; mask: var(--table-icon) center / contain no-repeat; }
+.icon-menu { --table-icon: url('/static/vendor/lucide/menu.svg'); }
+.icon-moon { --table-icon: url('/static/vendor/lucide/moon.svg'); }
+.icon-log-out { --table-icon: url('/static/vendor/lucide/log-out.svg'); }
+.icon-columns-3 { --table-icon: url('/static/vendor/lucide/columns-3.svg'); }
+.icon-calendar-clock { --table-icon: url('/static/vendor/lucide/calendar-clock.svg'); }
+.icon-clock-3 { --table-icon: url('/static/vendor/lucide/clock-3.svg'); }
+.icon-receipt-text { --table-icon: url('/static/vendor/lucide/receipt-text.svg'); }
+.icon-arrow-up-right { --table-icon: url('/static/vendor/lucide/arrow-up-right.svg'); }
+.icon-trending-up { --table-icon: url('/static/vendor/lucide/trending-up.svg'); }
+.icon-calendar-days { --table-icon: url('/static/vendor/lucide/calendar-days.svg'); }
+.icon-chevron-down { --table-icon: url('/static/vendor/lucide/chevron-down.svg'); }
 .icon-search { --table-icon: url('/static/vendor/lucide/search.svg'); }
 .icon-filter { --table-icon: url('/static/vendor/lucide/sliders-horizontal.svg'); }
 .icon-sort { --table-icon: url('/static/vendor/lucide/arrow-down-up.svg'); }
@@ -102,4 +113,30 @@
   .compact-table-tools .table-pagination { padding-left: .25rem; }
   .compact-page-info { min-width: 4.5rem; padding: 0 .2rem; }
   .compact-icon-button { width: 34px; height: 36px; }
+}
+.compact-data-table [hidden], .compact-icon-button[hidden] { display: none; }
+.compact-table-panel.column-panel { gap: .6rem; max-height: min(520px, calc(100dvh - 24px)); }
+.column-options { display: grid; }
+.column-options label { display: flex; align-items: center; gap: .7rem; color: var(--ink); padding: .5rem; border-radius: 4px; cursor: pointer; }
+.column-options label:hover { background: var(--soft-surface); }
+.column-options input { width: 16px; height: 16px; accent-color: var(--primary); }
+.compact-table-wrap > [role=alert]:empty { display: none; }
+.license-table { width: 100%; }
+.license-table td { min-width: 7rem; vertical-align: middle; }
+.license-table tbody td:first-child { min-width: 9.5rem; }
+.license-table td.numeric { min-width: 5rem; }
+.license-table .entry-secondary { max-width: 16rem; }
+.license-expander { display: inline-flex; gap: .5rem; align-items: center; text-align: left; font-weight: 650; color: var(--ink); background: transparent; padding: 0; border: 0; cursor: pointer; }
+.license-expander .table-icon { color: var(--muted); }
+.license-expander[aria-expanded=true] .table-icon { transform: rotate(90deg); }
+.license-expander:hover { color: var(--teal); }
+.license-detail-row { background: var(--soft-surface); }
+.license-detail-row dl { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); margin: .25rem .25rem .25rem 1.5rem; }
+.license-detail-row dt { font-size: .75rem; color: var(--muted); font-weight: 650; }
+.license-detail-row dd { margin: .2rem 0 0; overflow-wrap: anywhere; }
+@media (max-width: 430px) {
+  .compact-table-actions { flex-wrap: wrap; gap: .1rem; }
+  .compact-table-actions .compact-icon-button { width: 32px; }
+  .compact-table-actions .table-pagination { padding-left: .1rem; }
+  .compact-table-actions .compact-page-info { min-width: 4rem; padding: .1rem; }
 }

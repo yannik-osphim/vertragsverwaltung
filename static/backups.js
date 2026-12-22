@@ -2,7 +2,7 @@
   const settings = document.querySelector('.backup-settings');
   settings.addEventListener('submit', event => {
     if (Number(settings.elements.retention_days.value) < Number(settings.dataset.currentRetention)
-        && !window.confirm('Aufbewahrung verkuerzen? Aeltere Sicherungen werden nach dem naechsten erfolgreichen Backup automatisch entfernt.')) {
+        && !window.confirm('Aufbewahrung verkürzen? Ältere Sicherungen werden nach dem nächsten erfolgreichen Backup automatisch entfernt.')) {
       event.preventDefault();
     }
   });

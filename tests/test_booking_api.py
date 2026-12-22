@@ -283,10 +283,8 @@ class BookingApiTests(unittest.TestCase):
         for path in ("/", "/time-entries", "/time-entries/1/edit", "/contracts/1?tab=time_entries"):
             response = self.client.get(path)
             self.assertEqual(response.status_code, 200, response.text[:500])
-            if path != "/":
-                self.assertIn("Alex Extern", response.text)
+            self.assertIn("Alex Extern", response.text)
             self.assertIn('aria-label="API-Buchung"', response.text)
-        self.assertEqual(main.dashboard_data()["entries"][0]["user_name"], "Alex Extern")
         edited = self.client.post("/time-entries/1/update", data={
             "contract_id": 1, "work_item_key": "service:1", "start_date": "2026-11-02",
             "end_date": "2026-11-03", "hours": "1,50", "status": "approved", "description": "Korrigiert",
@@ -427,7 +425,7 @@ class BookingApiTests(unittest.TestCase):
         self.assertIsNone(entry["user_id"])
         self.assertEqual(entry["booking_name"], "Alex Extern")
         self.assertEqual(self.update_key(2, contract_ids=[]).status_code, 303)
-        self.assertIn("Keine Vertraege", self.client.get("/api-keys").text)
+        self.assertIn("Keine Verträge", self.client.get("/api-keys").text)
         self.assertEqual(self.book().status_code, 404)
         self.assertEqual(self.book(contract_number="C-SECRET", service_id=2).status_code, 404)
         self.assertEqual(self.update_key(2, contract_ids=[1]).status_code, 303)

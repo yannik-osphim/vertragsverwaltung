@@ -6,7 +6,7 @@
     <p class="eyebrow">{{ service.company_name }} / {{ service.contract_title }}</p>
     <h1>{{ form_title or "Dienstleistung bearbeiten" }}</h1>
   </div>
-  <a class="button subtle" href="{{ cancel_url }}">Zurueck</a>
+  <a class="button subtle" href="{{ cancel_url }}">Zurück</a>
 </section>
 
 <form class="form-grid" method="post" action="{{ form_action }}">
@@ -29,7 +29,7 @@
     </select>
   </label>
   <label class="span-2">
-    <span>Anzeigename fuer Stundenbuchung</span>
+    <span>Anzeigename für Stundenbuchung</span>
     <input name="name" data-service-name-input value="{{ service.name or '' }}" placeholder="z.B. Onboarding Workshop Werk 2" required>
   </label>
   <label>

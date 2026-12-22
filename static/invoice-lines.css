@@ -1,0 +1,29 @@
+.compact-data-table.invoice-lines-table { width: 100%; }
+.invoice-lines-table .invoice-description { min-width: 13rem; white-space: normal; overflow-wrap: anywhere; }
+.invoice-lines-table .invoice-adjustment { width: 17.5rem; }
+.invoice-comment { margin-top: .5rem; font-size: .82rem; }
+.invoice-comment summary { font-weight: 600; }
+.invoice-comment textarea { width: 100%; min-width: 0; margin-top: .4rem; padding: .5rem; min-height: 4rem; font-size: .875rem; }
+.invoice-adjustment { display: grid; grid-template-columns: 6.75rem minmax(5.25rem, 1fr) 4.6rem; gap: .35rem; align-items: center; }
+.invoice-adjustment input, .invoice-adjustment select { min-width: 0; padding: .5rem .4rem; font-size: .875rem; }
+.invoice-adjustment input { text-align: right; font-variant-numeric: tabular-nums; }
+.invoice-position-editor .form-grid { align-items: start; border: 0; padding: 0; box-shadow: none; }
+.invoice-position-form .form-actions { align-items: center; flex-wrap: wrap; }
+@media (max-width: 600px) {
+  .invoice-position-form .form-actions { align-items: stretch; flex-direction: column; }
+  .invoice-position-form .unsaved-label { order: -1; }
+}
+[data-line-discount-amount] { display: block; text-align: right; min-height: 1.3rem; padding-top: .25rem; font-variant-numeric: tabular-nums; }
+[data-line-net], [data-line-subtotal] { white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+[data-invoice-line] .invoice-adjustment input:invalid { border-color: var(--red); }
+[data-line-discount-amount].invalid { color: var(--red); }
+@media (min-width: 1001px) {
+  .invoice-position-editor .form-grid { grid-template-columns: 1fr 1fr 1fr minmax(17.5rem, 1.35fr); }
+}
+@media (min-width: 861px) and (max-width: 1000px) {
+  .invoice-position-editor .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 359px) {
+  .invoice-position-editor .invoice-adjustment { grid-template-columns: minmax(0, 1fr) 4.6rem; }
+  .invoice-position-editor [data-line-discount-kind] { grid-column: 1 / -1; }
+}

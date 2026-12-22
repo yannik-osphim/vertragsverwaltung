@@ -12,21 +12,21 @@
     {% endif %}
     {% if is_superadmin and contract_can_delete %}
     <form method="post" action="/contracts/{{ contract.id }}/delete">
-      <button class="button danger" type="submit">Loeschen</button>
+      <button class="button danger" type="submit">Löschen</button>
     </form>
     {% endif %}
-    <a class="button secondary" href="/billing?contract_id={{ contract.id }}">Abrechnung vorbereiten</a>
-    <a class="button subtle" href="/contracts">Zurueck</a>
+    {% if has_permission('billing.create') %}<a class="button secondary" href="/billing?contract_id={{ contract.id }}">Abrechnung vorbereiten</a>{% endif %}
+    <a class="button subtle" href="/contracts">Zurück</a>
   </div>
 </section>
 
 <nav class="tabs">
-  <a class="tab-link {% if active_contract_tab == 'overview' %}active{% endif %}" href="/contracts/{{ contract.id }}?tab=overview">Uebersicht</a>
+  <a class="tab-link {% if active_contract_tab == 'overview' %}active{% endif %}" href="/contracts/{{ contract.id }}?tab=overview">Übersicht</a>
   <a class="tab-link {% if active_contract_tab == 'invoices' %}active{% endif %}" href="/contracts/{{ contract.id }}?tab=invoices">Finalisierte Rechnungen</a>
   <a class="tab-link {% if active_contract_tab == 'licenses' %}active{% endif %}" href="/contracts/{{ contract.id }}?tab=licenses">Lizenzen</a>
   <a class="tab-link {% if active_contract_tab == 'services' %}active{% endif %}" href="/contracts/{{ contract.id }}?tab=services">Dienstleistungen</a>
   <a class="tab-link {% if active_contract_tab == 'flat_fees' %}active{% endif %}" href="/contracts/{{ contract.id }}?tab=flat_fees">Pauschalen</a>
-  <a class="tab-link {% if active_contract_tab == 'variable_costs' %}active{% endif %}" href="/contracts/{{ contract.id }}?tab=variable_costs">Variable Kostensaetze</a>
+  <a class="tab-link {% if active_contract_tab == 'variable_costs' %}active{% endif %}" href="/contracts/{{ contract.id }}?tab=variable_costs">Variable Kostensätze</a>
   <a class="tab-link {% if active_contract_tab == 'time_entries' %}active{% endif %}" href="/contracts/{{ contract.id }}?tab=time_entries">Stunden</a>
 </nav>
 
@@ -51,6 +51,51 @@
   </article>
 </section>
 
+<section class="contract-timeline" aria-label="Vertragsverlauf">
+  <div class="section-title">
+    <h2>Vertragsverlauf</h2>
+    <span class="muted">
+      {% if contract.status == 'ended' or timeline.remaining is not none and timeline.remaining < 0 %}Beendet
+      {% elif contract.start_date > today %}Noch nicht gestartet
+      {% elif timeline.remaining is none %}Unbefristet
+      {% elif timeline.remaining == 0 %}Endet heute
+      {% elif timeline.remaining == 1 %}Noch 1 Tag
+      {% else %}Noch {{ timeline.remaining }} Tage{% endif %}
+    </span>
+  </div>
+  <div class="term-dates">
+    <time datetime="{{ timeline.start }}">Beginn · {{ timeline.start | date_de }}</time>
+    {% if timeline.end %}<time datetime="{{ timeline.end }}">Ende · {{ timeline.end | date_de }}</time>{% else %}<span>Offenes Ende</span>{% endif %}
+  </div>
+  {% if timeline.end %}
+  <progress value="{{ timeline.progress }}" max="100" aria-label="Verstrichene Vertragslaufzeit"></progress>
+  {% else %}<div class="open-duration"></div>{% endif %}
+  {% if timeline.events %}
+  <h3>Nächste Termine <small>12 Monate</small></h3>
+  {% macro event_list(events) %}
+  <ol class="timeline-list">
+    {% for event in events %}
+    <li class="{{ event.kind }}">
+      <time datetime="{{ event.date }}">{{ event.date | date_de }}</time>
+      <span class="table-icon {{ 'icon-trending-up' if event.kind == 'price' else 'icon-calendar-days' }}"></span>
+      <strong>{{ event.title }}</strong>
+      <span>{{ event.description }}</span>
+    </li>
+    {% endfor %}
+  </ol>
+  {% endmacro %}
+  {{ event_list(timeline.events[:3]) }}
+  {% if timeline.events | length > 3 %}
+  <details class="table-details">
+    <summary>Weitere Termine ({{ timeline.events | length - 3 }})</summary>
+    {{ event_list(timeline.events[3:]) }}
+  </details>
+  {% endif %}
+  {% elif contract.status == 'active' and (not timeline.end or timeline.remaining >= 0) %}
+  <p class="muted">Keine anstehenden Termine in den nächsten 12 Monaten.</p>
+  {% endif %}
+</section>
+
 <section class="detail-panel contract-overview-panel">
   <div class="detail-header">
     <div>
@@ -72,7 +117,7 @@
     <div><dt>Bestellnummer Kunde</dt><dd>{{ contract.customer_order_number or "-" }}</dd></div>
     <div><dt>ERP-Referenznummer</dt><dd>{{ contract.erp_reference_number or "-" }}</dd></div>
     <div><dt>Ansprechpartner</dt><dd>{{ contract.contact_name or "-" }}<br><span class="muted">{{ contract.contact_email or "-" }} / {{ contract.contact_phone or "-" }}</span></dd></div>
-    <div><dt>Rechnungsempfaenger</dt><dd>{{ contract.billing_recipient_name or "-" }}<br><span class="muted">{{ contract.billing_recipient_email or "-" }} / {{ contract.billing_recipient_phone or "-" }}</span></dd></div>
+    <div><dt>Rechnungsempfänger</dt><dd>{{ contract.billing_recipient_name or "-" }}<br><span class="muted">{{ contract.billing_recipient_email or "-" }} / {{ contract.billing_recipient_phone or "-" }}</span></dd></div>
     <div><dt>DL offen freigegeben</dt><dd>{{ service_volume.approved_unbilled_cents | money(contract.currency) }} / {{ service_volume.approved_unbilled_hours | work_quantity }}</dd></div>
     <div><dt>DL offen eingereicht</dt><dd>{{ service_volume.submitted_unbilled_cents | money(contract.currency) }} / {{ service_volume.submitted_unbilled_hours | work_quantity }}</dd></div>
   </dl>
@@ -112,10 +157,10 @@
 <section class="analytics-band contract-document-panel">
   <div class="section-title">
     <h2>Vertragsdokument</h2>
-    <a class="button secondary" href="{{ contract.document_url }}">PDF oeffnen</a>
+    <a class="button secondary" href="{{ contract.document_url }}">PDF öffnen</a>
   </div>
   <iframe class="pdf-viewer" src="{{ contract.document_url }}" title="Vertragsdokument"></iframe>
-  <p class="muted">Falls der Viewer nicht laedt: <a href="{{ contract.document_url }}">PDF oeffnen</a>.</p>
+  <p class="muted">Falls der Viewer nicht lädt: <a href="{{ contract.document_url }}">PDF öffnen</a>.</p>
 </section>
 {% endif %}
 {% endif %}
@@ -161,23 +206,23 @@
   <div class="section-title">
     <h2>Lizenzen</h2>
     {% if has_permission('contracts.manage') %}
-    <a class="button secondary" href="/contracts/{{ contract.id }}/licenses/new">Lizenz hinzufuegen</a>
+    <a class="button secondary" href="/contracts/{{ contract.id }}/licenses/new">Lizenz hinzufügen</a>
     {% endif %}
   </div>
   <div class="table-wrap">
-    <table>
+    <table class="license-table">
       <thead>
         <tr>
-          <th>Name</th>
-          <th>Beschreibung</th>
-          <th>DATEV</th>
-          <th>Initiale Einzelkosten</th>
-          <th>Aktuelle Einzelkosten</th>
+          <th data-fixed>Name</th>
+          <th data-detail data-collapsed>Beschreibung</th>
+          <th data-detail data-collapsed>DATEV</th>
+          <th data-detail data-collapsed>Initiale Einzelkosten</th>
+          <th data-detail data-collapsed>Aktuelle Einzelkosten</th>
           <th>Menge</th>
-          <th>Laufzeit</th>
-          <th>Aktueller Jahreswert</th>
-          <th>Abrechnung</th>
-          <th>Start</th>
+          <th data-detail data-collapsed>Laufzeit</th>
+          <th>Jahreswert</th>
+          <th data-detail>Abrechnung</th>
+          <th data-detail data-collapsed>Start</th>
           <th>Ende</th>
           <th>Status</th>
           {% if is_superadmin %}<th>Aktion</th>{% endif %}
@@ -186,8 +231,7 @@
       <tbody>
         {% for license in licenses %}
         <tr>
-          <td>
-            {{ license.name }}
+          <td><span>{{ license.name }}</span>
             {% if license.characteristics %}
             <div class="chip-list table-chips">
               {% for item in license.characteristics %}
@@ -238,7 +282,7 @@
   <div class="section-title">
     <h2>Dienstleistungen</h2>
     {% if has_permission('contracts.manage') %}
-    <a class="button secondary" href="/contracts/{{ contract.id }}/services/new">Dienstleistung hinzufuegen</a>
+    <a class="button secondary" href="/contracts/{{ contract.id }}/services/new">Dienstleistung hinzufügen</a>
     {% endif %}
   </div>
   <div class="table-wrap">
@@ -311,7 +355,7 @@
   <div class="section-title">
     <h2>Pauschalen</h2>
     {% if has_permission('contracts.manage') %}
-    <a class="button secondary" href="/contracts/{{ contract.id }}/flat-fees/new">Pauschale hinzufuegen</a>
+    <a class="button secondary" href="/contracts/{{ contract.id }}/flat-fees/new">Pauschale hinzufügen</a>
     {% endif %}
   </div>
   <div class="table-wrap">
@@ -386,7 +430,7 @@
                 {% if item.fee_kind == 'success_bonus' and item.approval_status != 'pending' %}
                 <form class="inline-row-actions" method="post" action="/contracts/{{ contract.id }}/flat-fees/{{ item.id }}/approval">
                   <input type="hidden" name="approval_status" value="pending">
-                  <button class="button secondary" type="submit">Wieder oeffnen</button>
+                  <button class="button secondary" type="submit">Wieder öffnen</button>
                 </form>
                 {% endif %}
                 <form class="inline-row-actions" method="post" action="/contracts/{{ contract.id }}/flat-fees/{{ item.id }}/delete">
@@ -409,9 +453,9 @@
 {% if active_contract_tab == 'variable_costs' %}
 <section class="analytics-band" id="variable-costs">
   <div class="section-title">
-    <h2>Variable Kostensaetze</h2>
+    <h2>Variable Kostensätze</h2>
     {% if has_permission('contracts.manage') %}
-    <a class="button secondary" href="/contracts/{{ contract.id }}/variable-costs/new">Kostensatz hinzufuegen</a>
+    <a class="button secondary" href="/contracts/{{ contract.id }}/variable-costs/new">Kostensatz hinzufügen</a>
     {% endif %}
   </div>
   <div class="table-wrap">
@@ -455,7 +499,7 @@
           {% endif %}
         </tr>
         {% else %}
-        <tr><td colspan="{% if is_superadmin %}9{% else %}8{% endif %}" class="empty">Keine variablen Kostensaetze vorhanden.</td></tr>
+        <tr><td colspan="{% if is_superadmin %}9{% else %}8{% endif %}" class="empty">Keine variablen Kostensätze vorhanden.</td></tr>
         {% endfor %}
       </tbody>
     </table>

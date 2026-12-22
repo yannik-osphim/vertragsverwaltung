@@ -15,16 +15,16 @@
     {% endif %}
     {% if is_superadmin and company_can_delete %}
     <form method="post" action="/companies/{{ company.id }}/delete">
-      <button class="button danger" type="submit">Loeschen</button>
+      <button class="button danger" type="submit">Löschen</button>
     </form>
     {% endif %}
-    <a class="button subtle" href="/companies">Zurueck</a>
+    <a class="button subtle" href="/companies">Zurück</a>
   </div>
 </section>
 
 <nav class="tabs">
-  <a class="tab-link {% if active_company_tab == 'overview' %}active{% endif %}" href="/companies/{{ company.id }}?tab=overview">Uebersicht</a>
-  <a class="tab-link {% if active_company_tab == 'contracts' %}active{% endif %}" href="/companies/{{ company.id }}?tab=contracts">Vertraege</a>
+  <a class="tab-link {% if active_company_tab == 'overview' %}active{% endif %}" href="/companies/{{ company.id }}?tab=overview">Übersicht</a>
+  <a class="tab-link {% if active_company_tab == 'contracts' %}active{% endif %}" href="/companies/{{ company.id }}?tab=contracts">Verträge</a>
   <a class="tab-link {% if active_company_tab == 'licenses' %}active{% endif %}" href="/companies/{{ company.id }}?tab=licenses">Aktive Lizenzen</a>
   {% if has_permission('billing.create') or has_permission('analytics.view') %}
   <a class="tab-link {% if active_company_tab == 'invoices' %}active{% endif %}" href="/companies/{{ company.id }}?tab=invoices">Finalisierte Rechnungen</a>
@@ -77,7 +77,7 @@
       <div><dt>Branche</dt><dd>{{ company.industry or "-" }}</dd></div>
       <div><dt>Lieferantennummer beim Kunden</dt><dd>{{ company.customer_supplier_number or "-" }}</dd></div>
       <div><dt>Ansprechpartner</dt><dd>{{ company.contact_name or "-" }}<br><span class="muted">{{ company.contact_email or "-" }} / {{ company.contact_phone or "-" }}</span></dd></div>
-      <div><dt>Rechnungsempfaenger</dt><dd>{{ company.billing_recipient_name or "-" }}<br><span class="muted">{{ company.billing_recipient_email or "-" }} / {{ company.billing_recipient_phone or "-" }}</span></dd></div>
+      <div><dt>Rechnungsempfänger</dt><dd>{{ company.billing_recipient_name or "-" }}<br><span class="muted">{{ company.billing_recipient_email or "-" }} / {{ company.billing_recipient_phone or "-" }}</span></dd></div>
       <div><dt>Angelegt</dt><dd>{{ company.created_at[:10] | date_de }}</dd></div>
       <div class="span-2"><dt>Notizen</dt><dd><div class="rich-text-content">{{ company.notes | rich_text }}</div></dd></div>
     </dl>
@@ -108,7 +108,7 @@
   <aside class="workflow-panel">
     <h2>Vertragsdaten</h2>
     <dl class="detail-grid">
-      <div><dt>Vertraege</dt><dd>{{ contracts | length }}</dd></div>
+      <div><dt>Verträge</dt><dd>{{ contracts | length }}</dd></div>
       <div><dt>Aktive Lizenzen</dt><dd>{{ company_metrics.active_license_count }}</dd></div>
       <div><dt>Lizenzmenge</dt><dd>{{ company_metrics.active_license_quantity | quantity_de }}</dd></div>
       <div><dt>Lizenz-ARR</dt><dd>{{ company_metrics.active_license_arr_cents | money }}</dd></div>
@@ -129,7 +129,7 @@
     <div><dt>Gesamt</dt><dd>{{ invoice_summary.total_cents | money }}</dd></div>
     <div><dt>Lizenzen</dt><dd>{{ invoice_summary.license_cents | money }}</dd></div>
     <div><dt>Dienstleistungen</dt><dd>{{ invoice_summary.service_cents | money }}</dd></div>
-    <div><dt>Variable Kostensaetze</dt><dd>{{ invoice_summary.variable_cost_cents | money }}</dd></div>
+    <div><dt>Variable Kostensätze</dt><dd>{{ invoice_summary.variable_cost_cents | money }}</dd></div>
     <div><dt>Pauschalen</dt><dd>{{ invoice_summary.flat_fee_cents | money }}</dd></div>
   </dl>
 </section>
@@ -139,7 +139,7 @@
 {% if active_company_tab == 'contracts' %}
 <section class="analytics-band">
   <div class="section-title">
-    <h2>Vertraege</h2>
+    <h2>Verträge</h2>
     <strong>{{ contracts | length }}</strong>
   </div>
   <div class="table-wrap">
@@ -161,7 +161,7 @@
           <td><span class="status {{ contract.status }}">{{ contract.status | status_label }}</span></td>
         </tr>
         {% else %}
-        <tr><td colspan="4" class="empty">Keine Vertraege vorhanden.</td></tr>
+        <tr><td colspan="4" class="empty">Keine Verträge vorhanden.</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -176,26 +176,26 @@
     <strong>{{ company_metrics.active_license_count }}</strong>
   </div>
   <div class="table-wrap">
-    <table>
+    <table class="license-table">
       <thead>
         <tr>
-          <th>Lizenz</th>
+          <th data-fixed>Lizenz</th>
           <th>Vertrag</th>
-          <th>DATEV</th>
-          <th>Initiale Einzelkosten</th>
-          <th>Aktuelle Einzelkosten</th>
+          <th data-detail data-collapsed>DATEV</th>
+          <th data-detail data-collapsed>Initiale Einzelkosten</th>
+          <th data-detail data-collapsed>Aktuelle Einzelkosten</th>
           <th>Menge</th>
-          <th>Laufzeit</th>
-          <th>Aktueller Jahreswert</th>
-          <th>Abrechnung</th>
+          <th data-detail data-collapsed>Laufzeit</th>
+          <th>Jahreswert</th>
+          <th data-detail>Abrechnung</th>
           <th>Zeitraum</th>
         </tr>
       </thead>
       <tbody>
         {% for license in active_licenses %}
         <tr>
-          <td>{{ license.name }}</td>
-          <td><a href="/contracts/{{ license.contract_id }}">{{ license.contract_number }}</a><br><span class="muted">{{ license.contract_title }}</span></td>
+          <td><span>{{ license.name }}</span></td>
+          <td><a href="/contracts/{{ license.contract_id }}">{{ license.contract_number }}</a><span class="muted entry-secondary">{{ license.contract_title }}</span></td>
           <td>{{ license.datev_account or "-" }}</td>
           <td>{{ license.initial_annual_amount_cents | money(license.currency) }}</td>
           <td>

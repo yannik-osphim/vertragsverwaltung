@@ -1,4 +1,23 @@
 (function () {
+  const preferences = JSON.parse(document.body.dataset.tablePreferences || "{}");
+  const views = new Map();
+  let pending = Promise.resolve();
+
+  function saveColumns(key, hidden, message) {
+    // Serialize writes so a slower earlier change cannot overwrite a later choice.
+    pending = pending.then(async function () {
+      const response = await fetch("/preferences/tables/" + key, {
+        method: "PUT", keepalive: true, redirect: "error",
+        headers: { "Content-Type": "application/json", "X-Table-View": "1" },
+        body: JSON.stringify(hidden)
+      });
+      if (!response.ok) throw new Error();
+      message.textContent = "";
+    }).catch(function () {
+      message.textContent = "Spalten konnten nicht gespeichert werden.";
+    });
+  }
+
   function icon(name) {
     var node = document.createElement("span");
     node.className = "table-icon icon-" + name;
@@ -109,6 +128,7 @@
 
     var filters = menu("Filter", "filter");
     var sorting = menu("Sortierung", "sort");
+    var visibility = menu("Spalten", "columns-3");
     var actions = menu("Tabellenaktionen", "more");
     var filterBadge = document.createElement("span");
     filterBadge.className = "compact-filter-badge";
@@ -148,7 +168,7 @@
 
     var dateColumns = ctx.headers.flatMap(function (header, index) {
       var label = header.textContent.trim();
-      return /datum|zeitraum|start|ende|beginn|laufzeit|faellig|aktualisiert|erstellt|quittiert/i.test(label)
+      return /datum|zeitraum|start|ende|beginn|laufzeit|fällig|aktualisiert|erstellt|quittiert/i.test(label)
         && ctx.rows.some(function (row) { return ctx.dateRange(ctx.cellText(row, index)); }) ? [[String(index), label]] : [];
     });
     var hasDates = ctx.rows.some(function (row) { return row.dataset.start; }) || dateColumns.length > 0;
@@ -188,7 +208,126 @@
       button.addEventListener("click", handler);
       panel.appendChild(button);
     }
-    command(filters.panel, "Filter zuruecksetzen", function () { resetFilters(); update(); });
+    command(filters.panel, "Filter zurücksetzen", function () { resetFilters(); update(); });
+
+    // Identical tables in several contract groups share one view.
+    const signature = ctx.headers.map(header => header.textContent.trim()).join("|");
+    const hash = Array.from(signature).reduce((h, c) => (Math.imul(31, h) + c.charCodeAt(0)) >>> 0, 0);
+    const key = document.body.dataset.view + "-" + hash.toString(36);
+    const defaults = [];
+    const choices = new Map();
+    const columnsList = document.createElement("div");
+    columnsList.className = "column-options";
+    visibility.panel.append(columnsList);
+    const saveError = document.createElement("small");
+    saveError.setAttribute("role", "alert");
+    ctx.tools.after(saveError);
+    const detailRows = new Map();
+    const hasDetails = ctx.table.classList.contains("license-table");
+    const colgroup = ctx.table.querySelectorAll("colgroup > col");
+
+    function alignCells(row, hidden) {
+      let start = 0;
+      for (const cell of row.cells) {
+        const span = Number(cell.dataset.originalSpan || cell.colSpan);
+        if (span > 1) cell.dataset.originalSpan = span;
+        let count = 0;
+        for (let i = start; i < start + span; i++) if (!hidden.has(i)) count++;
+        cell.hidden = count === 0;
+        if (span > 1) cell.colSpan = Math.max(count, 1);
+        start += span;
+      }
+    }
+
+    function updateDetails() {
+      detailRows.forEach((detail, row) => {
+        if (row.style.display === "none") { detail.remove(); return; }
+        row.after(detail);
+        const block = detail.cells[0];
+        block.colSpan = ctx.headers.filter(header => !header.hidden).length;
+        const list = document.createElement("dl");
+        ctx.headers.forEach((header, index) => {
+          if (!header.hasAttribute("data-detail") && !header.hidden) return;
+          if (row.cells[index].textContent.trim() === "-") return;
+          const item = document.createElement("div");
+          const title = document.createElement("dt");
+          title.textContent = header.textContent;
+          const value = document.createElement("dd");
+          const copy = row.cells[index].cloneNode(true);
+          value.append(...copy.childNodes);
+          item.append(title, value);
+          list.append(item);
+        });
+        block.replaceChildren(list);
+      });
+    }
+
+    if (hasDetails) ctx.rows.forEach((row, i) => {
+      const trigger = document.createElement("button");
+      trigger.type = "button";
+      trigger.className = "license-expander";
+      trigger.title = "Lizenzdetails";
+      trigger.setAttribute("aria-expanded", "false");
+      const id = "license-details-" + ctx.tableIndex + "-" + i;
+      trigger.setAttribute("aria-controls", id);
+      trigger.append(icon("next"), row.cells[0].firstChild);
+      row.cells[0].prepend(trigger);
+      trigger.addEventListener("click", () => {
+        if (detailRows.has(row)) {
+          detailRows.get(row).remove();
+          detailRows.delete(row);
+        } else {
+          const detail = document.createElement("tr");
+          detail.id = id;
+          detail.className = "license-detail-row";
+          detail.insertCell();
+          detailRows.set(row, detail);
+          updateDetails();
+        }
+        trigger.setAttribute("aria-expanded", String(detailRows.has(row)));
+      });
+    });
+
+    function applyColumns(saved) {
+      const hidden = new Set((saved || defaults).filter(index => choices.has(index)));
+      if (hidden.size === choices.size) hidden.clear();
+      choices.forEach((control, index) => {
+        control.checked = !hidden.has(index);
+        control.disabled = control.checked && hidden.size === choices.size - 1;
+      });
+      ctx.headers.forEach((header, i) => { header.hidden = hidden.has(i); });
+      colgroup.forEach((col, i) => { col.hidden = hidden.has(i); });
+      for (const row of ctx.table.rows) {
+        if (!row.classList.contains("license-detail-row")) alignCells(row, hidden);
+      }
+      visibility.trigger.classList.toggle("is-active", saved != null);
+      updateDetails();
+    }
+
+    function changeColumns(saved) {
+      views.get(key).forEach(apply => apply(saved));
+      saveColumns(key, saved, saveError);
+    }
+
+    ctx.headers.forEach((header, index) => {
+      if (header.dataset.sortable === "false" || header.hasAttribute("data-fixed")
+          || header.classList.contains("table-selection-heading")
+          || ctx.rows.some(row => row.cells[index]?.querySelector("input, select, textarea"))) return;
+      if (header.hasAttribute("data-collapsed")) defaults.push(index);
+      const control = document.createElement("input");
+      control.type = "checkbox";
+      choices.set(index, control);
+      columnsList.append(field(header.textContent.trim(), control));
+      control.addEventListener("change", () => {
+        changeColumns(Array.from(choices).filter(pair => !pair[1].checked).map(pair => pair[0]));
+      });
+    });
+    if (!views.has(key)) views.set(key, []);
+    views.get(key).push(applyColumns);
+    command(visibility.panel, "Standardspalten", () => changeColumns(null));
+    visibility.trigger.hidden = choices.size < 2;
+    visibility.panel.classList.add("column-panel");
+    applyColumns(preferences[key]);
 
     var sortColumn = select([["-1", "Standardreihenfolge"]].concat(columns), "Sortieren nach");
     var sortDirection = select([["desc", "Absteigend"], ["asc", "Aufsteigend"]], "Reihenfolge");
@@ -203,9 +342,10 @@
 
     // Reuse the existing table engine for aggregation and pagination.
     actions.panel.appendChild(ctx.aggregation);
-    actions.panel.appendChild(field("Eintraege pro Seite", ctx.pageSize));
-    command(actions.panel, "Ansicht zuruecksetzen", function () {
+    actions.panel.appendChild(field("Einträge pro Seite", ctx.pageSize));
+    command(actions.panel, "Ansicht zurücksetzen", function () {
       resetFilters();
+      changeColumns(null);
       ctx.filter.value = "";
       state.query = "";
       state.sortIndex = ctx.defaultSortIndex;
@@ -220,7 +360,7 @@
       closeMenus(true);
     });
     ctx.actions.appendChild(ctx.pagination);
-    [[ctx.prev, "prev", "Vorherige Seite"], [ctx.next, "next", "Naechste Seite"]].forEach(function (item) {
+    [[ctx.prev, "prev", "Vorherige Seite"], [ctx.next, "next", "Nächste Seite"]].forEach(function (item) {
       item[0].className = "compact-icon-button";
       item[0].textContent = "";
       item[0].title = item[2];
@@ -238,7 +378,7 @@
       var cell = emptyRow.insertCell();
       cell.colSpan = ctx.headers.length;
       cell.className = "empty";
-      cell.textContent = ctx.table.dataset.emptyLabel || "Keine Eintraege gefunden.";
+      cell.textContent = ctx.table.dataset.emptyLabel || "Keine Einträge gefunden.";
     }
 
     document.addEventListener("click", function (event) {
@@ -269,6 +409,7 @@
       });
     });
 
+    alignCells(emptyRow, new Set(ctx.headers.flatMap((header, i) => header.hidden ? [i] : [])));
     return {
       matches: function (row) {
         if (!criteria.every(function (item) { return !item.control.value || item.valueFor(row) === item.control.value; })) return false;
@@ -293,9 +434,10 @@
         sortDirection.disabled = state.sortIndex < 0;
         sorting.trigger.classList.toggle("is-active", state.sortIndex !== ctx.defaultSortIndex || state.sortDirection !== ctx.defaultSortDirection);
         ctx.pageInfo.textContent = (total ? start + 1 : 0) + "\u2013" + end + " / " + total;
-        ctx.pageInfo.setAttribute("aria-label", total + " Eintraege, Seite " + state.page + " von " + pages);
+        ctx.pageInfo.setAttribute("aria-label", total + " Einträge, Seite " + state.page + " von " + pages);
         ctx.pageInfo.title = "Seite " + state.page + " von " + pages;
         emptyRow.style.display = total ? "none" : "";
+        updateDetails();
         ctx.table.querySelectorAll(".row-action-menu[open]").forEach(function (item) { item.open = false; });
       }
     };

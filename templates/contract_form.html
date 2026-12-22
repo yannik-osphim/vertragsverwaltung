@@ -6,7 +6,7 @@
     <p class="eyebrow">Vertrag</p>
     <h1>{{ form_title or "Vertrag anlegen" }}</h1>
   </div>
-  <a class="button subtle" href="{{ cancel_url or '/contracts' }}">Zurueck</a>
+  <a class="button subtle" href="{{ cancel_url or '/contracts' }}">Zurück</a>
 </section>
 
 {% if error %}
@@ -61,10 +61,10 @@
   </section>
 
   <section class="form-section span-full">
-    <h2 class="form-section-title">Kaufmaennische Referenzen</h2>
+    <h2 class="form-section-title">Kaufmännische Referenzen</h2>
     <div class="form-section-grid">
       <label>
-        <span>Waehrung <span class="required-marker" title="Pflichtfeld">*</span></span>
+        <span>Währung <span class="required-marker" title="Pflichtfeld">*</span></span>
         <input name="currency" maxlength="3" value="{{ form.currency or 'EUR' }}" required>
       </label>
       <label>
@@ -98,7 +98,7 @@
         </select>
       </label>
       <label>
-        <span>Variable Kostensaetze</span>
+        <span>Variable Kostensätze</span>
         <select name="variable_billing_frequency">
           {% for key, item in billing_frequencies.items() %}
           <option value="{{ key }}" {% if form.variable_billing_frequency == key %}selected{% endif %}>{{ item.label }}</option>
@@ -143,7 +143,7 @@
   </section>
 
   <section class="form-section span-full">
-    <h2 class="form-section-title">Rechnungsempfaenger Vertrag</h2>
+    <h2 class="form-section-title">Rechnungsempfänger Vertrag</h2>
     <div class="form-section-grid">
       <label>
         <span>Name <span class="required-marker" title="Pflichtfeld">*</span></span>

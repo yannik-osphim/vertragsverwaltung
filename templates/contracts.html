@@ -1,10 +1,10 @@
 {% extends "base.html" %}
-{% block title %}Vertraege - Vertragsverwaltung{% endblock %}
+{% block title %}Verträge - Vertragsverwaltung{% endblock %}
 {% block content %}
 <section class="page-heading">
   <div>
     <p class="eyebrow">Vertragsbestand</p>
-    <h1>Vertraege</h1>
+    <h1>Verträge</h1>
   </div>
   {% if has_permission('contracts.manage') %}
   <a class="button primary" href="/contracts/new">Vertrag anlegen</a>
@@ -14,6 +14,9 @@
 {% set active_entity = 'contracts' %}
 {% include "entity_tabs.html" %}
 
+{% if expiring %}
+<div class="applied-filter">Auslaufende Verträge · {{ settings.contract_end_notification_days }} Tage <a href="/contracts">Alle Verträge</a></div>
+{% endif %}
 <section class="catalog-panel">
 <div class="table-wrap">
   <table>
@@ -58,7 +61,7 @@
         <td><span class="status {{ contract.status }}">{{ contract.status | status_label }}</span></td>
       </tr>
       {% else %}
-      <tr><td colspan="7" class="empty">Noch keine Vertraege vorhanden.</td></tr>
+      <tr><td colspan="7" class="empty">Noch keine Verträge vorhanden.</td></tr>
       {% endfor %}
     </tbody>
   </table>

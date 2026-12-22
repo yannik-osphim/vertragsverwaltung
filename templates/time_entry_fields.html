@@ -87,7 +87,7 @@
     <div class="booking-total"><span>Gesamtaufwand</span><strong data-work-total>&ndash;</strong></div>
     <div class="booking-footer-actions">
       <a class="button subtle" href="{{ cancel_url }}">Abbrechen</a>
-      <button class="button primary" type="submit" data-booking-submit {% if not selected_item %}disabled{% endif %}>{{ 'Aenderungen speichern' if is_edit else 'Aufwand speichern' }}</button>
+      <button class="button primary" type="submit" data-booking-submit {% if not selected_item %}disabled{% endif %}>{{ 'Änderungen speichern' if is_edit else 'Aufwand speichern' }}</button>
     </div>
   </footer>
   {% for item in work_items %}

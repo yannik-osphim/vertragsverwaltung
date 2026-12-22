@@ -209,7 +209,7 @@
             stack: "revenue",
           },
           {
-            label: "Variable Kostensaetze",
+            label: "Variable Kostensätze",
             data: data.revenueComponents.variableCost || [],
             backgroundColor: "rgba(240, 68, 103, 0.78)",
             stack: "revenue",
@@ -393,12 +393,13 @@
     if (!target) {
       return;
     }
-    var discounts = data.discounts || {};
+    var adjustments = data.adjustments || {};
     var options = baseOptions();
     options.scales.y = currencyScale("left");
+    options.scales.y.beginAtZero = true;
     options.plugins.tooltip.callbacks = {
       label: function (context) {
-        return context.dataset.label + ": " + money(context.parsed.y, true);
+        return context.dataset.label + ": " + (context.parsed.y > 0 ? "+" : "") + money(context.parsed.y, true);
       },
     };
     new Chart(target, {
@@ -406,9 +407,10 @@
       data: {
         labels: data.labels || [],
         datasets: [
-          Object.assign(lineDataset("Rabatte", discounts.values || [], colors.warm, "y"), {
-            fill: true,
-            backgroundColor: "rgba(240, 68, 103, 0.12)",
+          Object.assign(lineDataset("Rabatte", adjustments.discounts, colors.warm), { tension: 0 }),
+          Object.assign(lineDataset("Zuschläge", adjustments.surcharges, colors.green), { tension: 0 }),
+          Object.assign(lineDataset("Saldo", adjustments.balance, colors.primary), {
+            borderDash: [6, 4], borderWidth: 3, pointStyle: "rectRot", tension: 0, order: -1,
           }),
         ],
       },

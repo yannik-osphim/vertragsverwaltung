@@ -1,19 +1,20 @@
 {% extends "base.html" %}
 {% block title %}Positionen bearbeiten - {{ invoice.invoice_number }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/invoice-lines.css?v=2">{% endblock %}
 {% block content %}
 <section class="page-heading">
   <div>
     <p class="eyebrow">Rechnung / Positionen</p>
     <h1>Positionen bearbeiten</h1>
   </div>
-  <a class="button subtle" href="/invoices/{{ invoice.id }}">Zurueck</a>
+  <a class="button subtle" href="/invoices/{{ invoice.id }}">Zurück</a>
 </section>
 
 {% if position_error %}
 <p class="alert">{{ position_error }}</p>
 {% endif %}
 
-<form class="stack invoice-position-form" method="post" action="/invoices/{{ invoice.id }}/positions">
+<form class="stack invoice-position-form" method="post" action="/invoices/{{ invoice.id }}/positions" data-invoice-discount-form data-currency="{{ invoice.currency }}">
   <section class="detail-panel">
     <div class="detail-header">
       <div>
@@ -21,19 +22,19 @@
         <h2>{{ invoice.invoice_number }}</h2>
         <p class="muted">{{ invoice.company_name }} - {{ invoice.contract_number }}</p>
       </div>
-      <strong>{{ (invoice.gross_total_cents or invoice.total_cents) | money(invoice.currency) }}</strong>
+      <strong>Netto: <span data-invoice-net>{{ invoice.total_cents | money(invoice.currency) }}</span></strong>
     </div>
   </section>
 
   <div class="invoice-position-list">
     {% for line in lines %}
-    <section class="detail-panel invoice-position-editor">
+    <section class="detail-panel invoice-position-editor" data-invoice-line>
       <div class="section-title">
         <div>
           <span class="status neutral">{{ line.item_type | item_type_label }}</span>
           <h2>Position {{ loop.index }}</h2>
         </div>
-        <strong>{{ line.amount_cents | money(invoice.currency) }}</strong>
+        <strong data-line-net>{{ line.amount_cents | money(invoice.currency) }}</strong>
       </div>
 
       <input type="hidden" name="line_item_ids" value="{{ line.id }}">
@@ -48,23 +49,19 @@
         </label>
         <label>
           <span>Zwischensumme</span>
-          <input name="line_subtotal_amounts" inputmode="decimal" value="{{ line.subtotal_cents | amount_input }}" required>
+          <input name="line_subtotal_amounts" inputmode="decimal" value="{{ line.submitted_subtotal if line.submitted_subtotal is defined else line.subtotal_cents | amount_input }}" required>
         </label>
-        <label>
-          <span>Rabatt</span>
-          <input name="line_discount_values" inputmode="decimal" value="{{ line.discount_value or '' }}" placeholder="0">
-        </label>
-        <label>
-          <span>Rabatteinheit</span>
-          <select name="line_discount_units">
-            {% for key, label in line_discount_units.items() %}
-            <option value="{{ key }}" {% if line.discount_type == key %}selected{% endif %}>{{ label }}</option>
-            {% endfor %}
-          </select>
-        </label>
+        <div>
+          <label for="adjustment-{{ line.id }}"><span>Rabatt / Zuschlag</span></label>
+          {% include "invoice_adjustment.html" %}
+        </div>
         <label class="span-2">
           <span>Beschreibung</span>
-          <textarea name="line_descriptions" data-rich-text rows="5">{{ line.stored_description or line.description or '' }}</textarea>
+          <textarea name="line_descriptions" data-rich-text rows="5">{{ line.stored_description if line.stored_description is not none else line.description or '' }}</textarea>
+        </label>
+        <label class="span-2">
+          <span>Kommentar</span>
+          <textarea name="line_comments" rows="5" maxlength="4000">{{ line.comment or '' }}</textarea>
         </label>
       </div>
     </section>
@@ -73,7 +70,9 @@
 
   <div class="form-actions">
     <a class="button subtle" href="/invoices/{{ invoice.id }}">Abbrechen</a>
+    <span class="unsaved-label" role="status" {% if not position_error %}hidden{% endif %}>Ungespeicherte Änderungen</span>
     <button class="button primary" type="submit">Positionen speichern</button>
   </div>
 </form>
+<script src="/static/invoice-lines.js?v=3" defer></script>
 {% endblock %}

@@ -1,10 +1,18 @@
 {% extends "base.html" %}
 {% block title %}Dashboard - Vertragsverwaltung{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/my-day.css?v=3">{% endblock %}
 {% block content %}
-<section class="page-heading">
+<section class="page-heading dashboard-heading">
   <div>
-    <p class="eyebrow">Ueberblick</p>
+    {% if step %}
+    <p class="eyebrow">Dashboard</p>
+    <div class="day-title">
+      <h1>Mein Tag</h1>
+      <time datetime="{{ today }}"><i class="table-icon icon-calendar-days" aria-hidden="true"></i>{{ today | date_de }}</time>
+    </div>
+    {% else %}
     <h1>Dashboard</h1>
+    {% endif %}
   </div>
   <div class="page-actions">
     {% if has_permission('companies.manage') %}
@@ -15,46 +23,16 @@
     {% endif %}
   </div>
 </section>
-
-{% if has_permission('companies.view') or has_permission('contracts.view') or has_permission('billing.create') or has_permission('time.approve') %}
-<section class="metric-grid">
-  {% if has_permission('companies.view') %}
-  <a class="metric metric-link" href="/companies">
-    <span>Unternehmen</span>
-    <strong>{{ metrics.company_count }}</strong>
-  </a>
-  {% endif %}
-  {% if has_permission('contracts.view') %}
-  <a class="metric metric-link" href="/contracts">
-    <span>Aktive Vertraege</span>
-    <strong>{{ metrics.active_contract_count }}</strong>
-  </a>
-  <a class="metric metric-link success" href="/licenses">
-    <span>Aktive Lizenzen</span>
-    <strong>{{ metrics.active_license_count }}</strong>
-  </a>
-  {% endif %}
-  {% if has_permission('billing.create') or has_permission('time.approve') %}
-  <a class="metric metric-link warning" href="/time-entries">
-    <span>Freigegeben, unberechnet</span>
-    <strong>{{ metrics.approved_unbilled_hours | work_quantity }}</strong>
-  </a>
-  {% endif %}
-  {% if has_permission('billing.create') %}
-  <a class="metric metric-link warning" href="/billing">
-    <span>Offen abrechenbar</span>
-    <strong>{{ metrics.billable_total_cents | money }}</strong>
-    <small>{{ metrics.billable_contract_count }} Vertraege</small>
-  </a>
-  {% endif %}
-</section>
-{% endif %}
+{% if step %}{% include "my_day.html" %}{% endif %}
 
 {% if has_permission('contracts.view') and (notification_panel.open or notification_panel.acknowledged) %}
 <section class="analytics-band notification-panel">
   <div class="section-title">
     <h2>Benachrichtigungen</h2>
-    <span class="status {% if notification_panel.open %}reminder{% else %}active{% endif %}">{{ notification_panel.open | length }} offen</span>
+    <div class="page-actions">
+      <a class="day-link" href="/contracts?expiring=true"><i class="table-icon icon-calendar-clock" aria-hidden="true"></i>Auslaufende Verträge ({{ metrics.expiring_count }}) · {{ 'Heute' if not metrics.expiration_days else 'Bis morgen' if metrics.expiration_days == 1 else metrics.expiration_days ~ ' Tage' }}</a>
+      <span class="status {% if notification_panel.open %}reminder{% else %}active{% endif %}">{{ notification_panel.open | length }} offen</span>
+    </div>
   </div>
 
   {% if notification_panel.open %}
@@ -98,128 +76,17 @@
 </section>
 {% endif %}
 
-{% if has_permission('contracts.view') %}
-<section class="analytics-band">
-  <div class="section-title">
-    <h2>Aktuelle Vertraege</h2>
-    <a href="/contracts">Alle anzeigen</a>
-  </div>
-  <div class="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th>Vertrag</th>
-          <th>Unternehmen</th>
-          <th>Lizenz-Default</th>
-          <th>Start</th>
-          <th>Status</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for contract in contracts %}
-        <tr>
-          <td><a href="/contracts/{{ contract.id }}">{{ contract.contract_number }}</a><br><span class="muted">{{ contract.title }}</span></td>
-          <td>{{ contract.company_name }}</td>
-          <td>{{ contract.license_billing_frequency | frequency_label }}</td>
-          <td>{{ contract.start_date | date_de }}</td>
-          <td><span class="status {{ contract.status }}">{{ contract.status | status_label }}</span></td>
-        </tr>
-        {% else %}
-        <tr><td colspan="5" class="empty">Noch keine Vertraege vorhanden.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</section>
-{% elif has_permission('time.create') %}
+{% if has_permission('time.create') and not step %}
 <section class="analytics-band">
   <div class="section-title">
     <h2>Stunden erfassen</h2>
-    <a class="button primary" href="/time-entries/new">Oeffnen</a>
+    <a class="button primary" href="/time-entries/new">Öffnen</a>
   </div>
 </section>
 {% endif %}
 
-{% if has_permission('billing.create') %}
-<section class="analytics-band">
-  <div class="section-title">
-    <h2>Offene Rechnungen</h2>
-    <a href="/billing">Abrechnung</a>
-  </div>
-  <div class="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th>Nummer</th>
-          <th>Unternehmen</th>
-          <th>Vertrag</th>
-          <th>Summe</th>
-          <th>Status</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for invoice in invoices %}
-        <tr>
-          <td><a href="/invoices/{{ invoice.id }}">{{ invoice.invoice_number }}</a></td>
-          <td>{{ invoice.company_name }}</td>
-          <td>{{ invoice.contract_number }}</td>
-          <td>{{ invoice.total_cents | money(invoice.currency) }}</td>
-          <td><span class="status {{ invoice.status }}">{{ invoice.status | status_label }}</span></td>
-        </tr>
-        {% else %}
-        <tr><td colspan="5" class="empty">Keine offenen Rechnungen vorhanden.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</section>
-{% endif %}
-
-{% if has_permission('time.approve') %}
-<section class="analytics-band">
-  <div class="section-title">
-    <h2>Letzte Stundenbuchungen</h2>
-    <a href="/time-entries/new">Stunden erfassen</a>
-  </div>
-  <div class="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th>Zeitraum</th>
-          <th>Unternehmen</th>
-          <th>Vertrag</th>
-          <th>Leistung</th>
-          <th>Aufwand</th>
-          <th>Beschreibung</th>
-          <th>Status</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for entry in entries %}
-        <tr>
-          <td>{{ (entry.start_date or entry.work_date) | date_de }} - {{ (entry.end_date or entry.work_date) | date_de }}</td>
-          <td>{{ entry.company_name }}</td>
-          <td>{{ entry.contract_number }}</td>
-          <td>{{ entry.service_name }}{% include "time_entry_source.html" %}<br><span class="muted">{{ entry.work_item_type }}</span></td>
-          <td>{{ entry.hours | work_quantity }}</td>
-          <td>
-            {% if entry.description %}
-            <details class="table-details">
-              <summary>Anzeigen</summary>
-              <div class="rich-text-content compact">{{ entry.description | rich_text }}</div>
-            </details>
-            {% else %}
-            -
-            {% endif %}
-          </td>
-          <td><span class="status {{ entry.status }}">{{ entry.status | status_label }}</span></td>
-        </tr>
-        {% else %}
-        <tr><td colspan="7" class="empty">Noch keine Stundenbuchungen vorhanden.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</section>
-{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if step %}<script src="/static/my-day.js?v=3" defer></script>{% endif %}
+{% if has_permission('billing.create') %}<script src="/static/billing-selection.js?v=3" defer></script>{% endif %}
 {% endblock %}

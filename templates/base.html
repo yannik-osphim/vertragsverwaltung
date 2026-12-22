@@ -20,19 +20,22 @@
     })();
   </script>
   <link href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.snow.css" rel="stylesheet">
-  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/styles.css?v=2">
   <link rel="stylesheet" href="{{ table_asset_url('compact-tables.css') }}">
   {% if administration_active %}<link rel="stylesheet" href="/static/administration.css?v=1">{% endif %}
   {% block styles %}{% endblock %}
 </head>
-<body>
+<body{% if user %} data-view="{{ table_view }}" data-table-preferences='{{ user.table_preferences | tojson }}'{% endif %}>
   {% if user %}
   <header class="topbar">
     <a class="brand" href="/">
       <img src="/static/osphim-logo.png" alt="OSPHIM">
       <span>Vertragsverwaltung</span>
     </a>
-    <nav class="nav" aria-label="Hauptnavigation">
+    <button type="button" class="nav-toggle compact-icon-button" aria-label="Hauptmenü" title="Hauptmenü" aria-expanded="false" aria-controls="primary-nav">
+      <span class="table-icon icon-menu" aria-hidden="true"></span>
+    </button>
+    <nav class="nav" id="primary-nav" aria-label="Hauptnavigation">
       <a href="/" class="{% if request.url.path == '/' %}active{% endif %}">Dashboard</a>
       {% if has_permission('companies.view') or has_permission('contracts.view') %}
       <a href="/companies" class="{% if request.url.path.startswith('/companies') or request.url.path.startswith('/contracts') or request.url.path.startswith('/licenses') or request.url.path.startswith('/services') or request.url.path.startswith('/flat-fees') %}active{% endif %}">Stammdaten</a>
@@ -57,11 +60,19 @@
       <a href="{{ administration_items[0].href }}" class="{% if administration_active %}active{% endif %}" {% if administration_active %}aria-current="true"{% endif %}>Verwaltung</a>
       {% endif %}
     </nav>
-    <div class="user-menu">
-      <span>{{ user.full_name }} - {{ user.role_label }}</span>
-      <button class="theme-toggle" type="button" data-theme-toggle aria-label="Farbschema wechseln">Dunkel</button>
-      <a class="button subtle" href="/logout">Abmelden</a>
-    </div>
+    <details class="user-menu">
+      <summary aria-label="Profilmenü" title="Profil von {{ user.full_name }}">
+        <span class="avatar">{% for part in user.full_name.split()[:2] %}{{ part[0] | upper }}{% endfor %}</span>
+        <span class="table-icon icon-chevron-down" aria-hidden="true"></span>
+      </summary>
+      <div class="profile-panel">
+        <div><strong>{{ user.full_name }}</strong><small>{{ user.role_label }}</small></div>
+        <button type="button" data-theme-toggle aria-label="Dunkelmodus">
+          <span class="table-icon icon-moon" aria-hidden="true"></span>Dunkelmodus<span class="mode-switch"></span>
+        </button>
+        <a href="/logout"><span class="table-icon icon-log-out" aria-hidden="true"></span>Abmelden</a>
+      </div>
+    </details>
   </header>
   {% else %}
   <button class="theme-toggle auth-theme-toggle" type="button" data-theme-toggle aria-label="Farbschema wechseln">Dunkel</button>
@@ -75,7 +86,7 @@
     {% if user and breadcrumbs %}
     <nav class="breadcrumbs" aria-label="Breadcrumb">
       {% if back_url %}
-      <a class="back-link" href="{{ back_url }}" aria-label="Zurueck">&larr;</a>
+      <a class="back-link" href="{{ back_url }}" aria-label="Zurück">&larr;</a>
       {% endif %}
       <a href="/">Dashboard</a>
       {% for item in breadcrumbs %}
@@ -96,8 +107,8 @@
   <script src="/static/confirm-delete.js" defer></script>
   <script src="/static/file-upload.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.js" defer></script>
-  <script src="/static/rich-text-editor.js" defer></script>
-  <script src="/static/theme.js" defer></script>
+  <script src="/static/rich-text-editor.js?v=2" defer></script>
+  <script src="/static/theme.js?v=2" defer></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

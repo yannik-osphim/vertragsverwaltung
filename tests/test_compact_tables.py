@@ -30,7 +30,7 @@ def prepare_all_tables_fixture(fixture):
                                   quantity=2, start_date="2026-01-01", created_at=stamp, updated_at=stamp),
             database.CharacteristicDefinition(id=1, target_type="company", key="industry", name="Branche", created_at=stamp),
             database.Notification(id=1, event_key="test-end", notification_type="contract_end", target_type="contract",
-                                  target_id=1, title="Vertrag endet", message="Vertragsende pruefen.", due_date="2026-12-31",
+                                  target_id=1, title="Vertrag endet", message="Vertragsende prüfen.", due_date="2026-12-31",
                                   created_at=stamp, updated_at=stamp),
         ])
         for invoice_id, status in ((1, "draft"), (2, "finalized")):

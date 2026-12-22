@@ -16,21 +16,21 @@
 
 <section class="catalog-panel">
 <div class="table-wrap">
-  <table>
+  <table class="license-table">
     <thead>
       <tr>
-        <th>Name</th>
+        <th data-fixed>Name</th>
         <th>Unternehmen</th>
         <th>Vertrag</th>
-        <th>Beschreibung</th>
-        <th>DATEV</th>
-        <th>Initiale Einzelkosten</th>
-        <th>Aktuelle Einzelkosten</th>
+        <th data-detail data-collapsed>Beschreibung</th>
+        <th data-detail data-collapsed>DATEV</th>
+        <th data-detail data-collapsed>Initiale Einzelkosten</th>
+        <th data-detail data-collapsed>Aktuelle Einzelkosten</th>
         <th>Menge</th>
-        <th>Laufzeit</th>
-        <th>Aktueller Jahreswert</th>
-        <th>Abrechnung</th>
-        <th>Start</th>
+        <th data-detail data-collapsed>Laufzeit</th>
+        <th>Jahreswert</th>
+        <th data-detail data-collapsed>Abrechnung</th>
+        <th data-detail data-collapsed>Start</th>
         <th>Ende</th>
         <th>Status</th>
         {% if is_superadmin %}<th>Aktion</th>{% endif %}
@@ -39,7 +39,7 @@
     <tbody>
       {% for license in licenses %}
       <tr>
-        <td>{{ license.name }}</td>
+        <td><span>{{ license.name }}</span></td>
         <td>
           <div class="entity-cell">
             {% if license.company_logo_stored_filename %}
@@ -50,7 +50,7 @@
             <a href="/companies/{{ license.company_id }}">{{ license.company_name }}</a>
           </div>
         </td>
-        <td><a href="/contracts/{{ license.contract_id }}">{{ license.contract_number }}</a><br><span class="muted">{{ license.contract_title }}</span></td>
+        <td><a href="/contracts/{{ license.contract_id }}">{{ license.contract_number }}</a><span class="muted entry-secondary">{{ license.contract_title }}</span></td>
         <td><div class="rich-text-content compact">{{ license.notes | rich_text }}</div></td>
         <td>{{ license.datev_account or "-" }}</td>
         <td>{{ license.initial_annual_amount_cents | money(license.currency) }}</td>

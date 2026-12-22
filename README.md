@@ -19,6 +19,22 @@ und rudimentaerem Rollen-/Permission-Management.
 - Postgres-Datenhaltung per SQLModel
 - REST-API fuer Zeitbuchungen mit vertragsbezogenen API-Schluesseln
 
+## Lizenzmonate und Rechnungspositionen
+
+Ein Lizenzende ist optional und wird als letzter Tag des gewaehlten Monats
+gespeichert. Jeder beruehrte Kalendermonat zaehlt einmal, auch ein angefangener
+Startmonat. Bei 1.200 EUR Jahrespreis ergeben sich von Mitte Januar bis Ende
+April daher 400 EUR pro Lizenz. Die Abrechnungsfrequenz bestimmt, welche Monate
+in einer Position zusammengefasst werden. Rundungsdifferenzen werden innerhalb
+des Lizenzjahres ausgeglichen. Gespeicherte Rechnungen werden nicht neu berechnet.
+
+Auf der Rechnung kann jede Position einen eigenen Kommentar und eine Anpassung
+in EUR oder Prozent erhalten. Rabatt oder Zuschlag auswaehlen und den Wert
+ohne Vorzeichen eingeben. Rabatte senken den Nettobetrag, Zuschlaege erhoehen
+ihn. Die Umsatzsteuer wird auf den angepassten Nettobetrag berechnet.
+Analytics zeigt Rabatte, Zuschlaege und ihren Saldo pro Rechnungsmonat.
+Beim Start ergaenzt die Anwendung die optionale Spalte `invoice_line_items.comment`.
+
 ## Zeitbuchungs-API
 
 Superadmins verwalten Schluessel unter **Verwaltung > API-Schluessel**.

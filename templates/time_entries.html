@@ -9,6 +9,9 @@
   <a class="button primary" href="/time-entries/new"><span class="table-icon icon-plus" aria-hidden="true"></span>Aufwand erfassen</a>
 </section>
 
+{% if entry_status %}
+<div class="applied-filter">{{ 'Ausstehende Freigaben' if entry_status == 'submitted' else 'Freigegeben, unberechnet' }} <a href="/time-entries">Alle Buchungen</a></div>
+{% endif %}
 <section class="time-overview" aria-label="Stundenbuchungen">
   <div class="table-wrap compact-table-wrap">
     <table class="time-entries-table" data-table-ui="compact" data-column-filters="false" data-default-sort="0" data-default-direction="desc" data-search-label="Buchungen durchsuchen" data-empty-label="Keine Buchungen gefunden." aria-label="Stundenbuchungen">
@@ -64,7 +67,7 @@
                 </form>
                 {% endif %}
                 <form class="inline-row-actions" method="post" action="/time-entries/{{ entry.id }}/delete">
-                  <button class="button danger" type="submit">Loeschen</button>
+                  <button class="button danger" type="submit">Löschen</button>
                 </form>
               </div>
             </details>
