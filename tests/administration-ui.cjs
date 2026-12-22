@@ -5,8 +5,8 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 
 const sections = [
-  ['Einstellungen', '/settings'], ['Katalog', '/catalog'], ['Merkmale', '/characteristics'],
-  ['Benutzer', '/users'], ['API-Schluessel', '/api-keys'], ['Benachrichtigungen', '/notifications'],
+  ['Einstellungen', '/settings'], ['Backups', '/backups'], ['Katalog', '/catalog'], ['Merkmale', '/characteristics'],
+  ['Benutzer', '/users'], ['API-Schlüssel', '/api-keys'], ['Benachrichtigungen', '/notifications'],
 ];
 const edits = [
   ['/users/2/edit', '/users'], ['/catalog/types/license/1/edit', '/catalog'],
@@ -33,7 +33,7 @@ const edits = [
     const sidebar = page.getByRole('navigation', { name: 'Verwaltung', exact: true });
 
     async function verifyLayout(expected, width) {
-      assert.equal(await sidebar.getByRole('link').count(), 6);
+      assert.equal(await sidebar.getByRole('link').count(), sections.length);
       assert.equal(await sidebar.locator('[aria-current="page"]').getAttribute('href'), expected);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `Overflow at ${page.url()} / ${width}`);
       const side = await page.locator('.administration-sidebar').boundingBox();
@@ -65,6 +65,7 @@ const edits = [
         }
       }
     }
+    await page.locator('.nav-toggle').click();
     await mainNav.getByRole('link', { name: 'Dashboard', exact: true }).click();
     await page.waitForURL(base + '/');
     assert.equal(await page.locator('.administration-sidebar').count(), 0);

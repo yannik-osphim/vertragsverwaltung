@@ -1,0 +1,15 @@
+<form id="billing-form-{{ group.contract.id }}" class="form-actions billing-actions" method="post" action="/billing/create">
+  <input type="hidden" name="contract_id" value="{{ group.contract.id }}">
+  <input type="hidden" name="period_start" value="{{ period_start }}">
+  <input type="hidden" name="period_end" value="{{ period_end }}">
+  {% if include_licenses | default(true) %}<input type="hidden" name="include_licenses" value="true">{% endif %}
+  {% if include_services | default(true) %}<input type="hidden" name="include_services" value="true">{% endif %}
+  {% if include_variable_costs | default(true) %}<input type="hidden" name="include_variable_costs" value="true">{% endif %}
+  {% if include_flat_fees | default(true) %}<input type="hidden" name="include_flat_fees" value="true">{% endif %}
+  <button type="button" class="button subtle" data-toggle-lines hidden>Auswahl aufheben</button>
+  <output class="selection-total" data-currency="{{ group.contract.currency }}" aria-live="polite">
+    {{ group.lines | length }} von {{ group.lines | length }} ausgewählt · {{ group.total_cents | money(group.contract.currency) }} netto
+  </output>
+  {% if shortcut %}<button class="button secondary" type="button" data-close>Abbrechen</button>{% endif %}
+  <button class="button primary" type="submit">{{ 'Entwurf erstellen' if shortcut else 'Rechnung erstellen' }}</button>
+</form>

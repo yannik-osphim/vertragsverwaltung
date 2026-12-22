@@ -18,7 +18,7 @@
 <dl class="backup-summary" data-backup-watch="{{ '1' if busy else '0' }}">
   <div><dt>Backup-Dienst</dt><dd><span class="status {{ 'active' if worker_online and worker.status != 'failed' else 'overdue' }}">{{ worker_label }}</span></dd><small>Letzte Meldung: {{ heartbeat_label }}</small></div>
   <div><dt>Letzte Sicherung</dt><dd>{{ latest }}</dd><small>Europe/Berlin</small></div>
-  <div><dt>Naechste Sicherung</dt><dd>{{ next_due }}</dd><small>{{ 'Automatik aktiv' if backup_config.enabled else 'Automatik pausiert' }}</small></div>
+  <div><dt>Nächste Sicherung</dt><dd>{{ next_due }}</dd><small>{{ 'Automatik aktiv' if backup_config.enabled else 'Automatik pausiert' }}</small></div>
   <div><dt>Gespeichert</dt><dd>{{ total_size }}</dd><small>{{ snapshots | length }} Sicherungen</small></div>
 </dl>
 {% if backup_request %}<p class="backup-request" role="status">Letzte manuelle Anforderung: <strong>{{ request_label }}</strong></p>{% endif %}
@@ -26,7 +26,7 @@
   <div class="section-title"><h2>Sicherungen</h2><span class="muted">PostgreSQL, Dokumente und Logos</span></div>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Erstellt (Berlin)</th><th>Sicherung</th><th>Groesse</th><th>Pruefung bei Erstellung</th><th>Aktionen</th></tr></thead>
+      <thead><tr><th>Erstellt (Berlin)</th><th>Sicherung</th><th>Größe</th><th>Prüfung bei Erstellung</th><th>Aktionen</th></tr></thead>
       <tbody>
         {% for snapshot in snapshots %}
         <tr>
@@ -35,7 +35,7 @@
           <td data-sort-value="{{ snapshot.bytes }}" data-sort-type="number">{{ snapshot.size }}</td>
           <td><span class="status active">Erfolgreich</span></td>
           <td class="action-cell">
-            <details class="row-action-menu"><summary class="row-action-trigger" aria-label="Downloads fuer {{ snapshot.created }}">...</summary>
+            <details class="row-action-menu"><summary class="row-action-trigger" aria-label="Downloads für {{ snapshot.created }}">...</summary>
               <div class="row-action-list">{% for filename, label in download_files.items() %}<a class="button secondary" href="/backups/{{ snapshot.name }}/files/{{ filename }}">{{ label }}</a>{% endfor %}</div>
             </details>
           </td>
@@ -61,7 +61,7 @@
 </form>
 <section class="backup-storage">
   <h2>Speicherort</h2><p>Lokales Docker-Volume <code>db_backups</code></p>
-  <p class="muted">Keine externe Sicherung. Bei Verlust des Hosts oder Loeschung des Volumes gehen auch die Backups verloren. Zugangsschluessel, <code>.env</code> und Zertifikate sind nicht enthalten.</p>
+  <p class="muted">Keine externe Sicherung. Bei Verlust des Hosts oder Löschung des Volumes gehen auch die Backups verloren. Zugangsschlüssel, <code>.env</code> und Zertifikate sind nicht enthalten.</p>
 </section>
 {% endblock %}
 {% block scripts %}<script src="/static/backups.js?v=1" defer></script>{% endblock %}

@@ -9,6 +9,7 @@
 </section>
 
 <form class="billing-filter-panel" method="get" action="/billing">
+  {% if selected_contract_id %}<input type="hidden" name="contract_id" value="{{ selected_contract_id }}">{% endif %}
   <div class="billing-period-fields">
     <label>
       <span>Zeitraum von</span>
@@ -35,7 +36,7 @@
     <input type="hidden" name="include_variable_costs" value="false">
     <label class="billing-toggle">
       <input name="include_variable_costs" type="checkbox" value="true" {% if include_variable_costs %}checked{% endif %}>
-      <span>Variable Kostensaetze</span>
+      <span>Variable Kostensätze</span>
     </label>
     <input type="hidden" name="include_flat_fees" value="false">
     <label class="billing-toggle">
@@ -49,6 +50,9 @@
   </div>
 </form>
 
+{% if selected_contract_id %}
+<div class="applied-filter">Vertrag: {{ contracts[0].contract_number if contracts else 'Nicht gefunden' }} <a href="/billing">Alle Verträge</a></div>
+{% endif %}
 <section class="analytics-band">
   <div class="section-title">
     <h2>Abrechenbare Positionen</h2>
@@ -81,8 +85,8 @@
             {% for line in group.lines %}
             <tr>
               <td>
-                <label class="row-check" aria-label="Position auswaehlen">
-                  <input name="selected_line_keys" type="checkbox" value="{{ line.selection_key }}" checked form="billing-form-{{ group.contract.id }}">
+                <label class="row-check" aria-label="Position auswählen">
+                  <input name="selected_line_keys" type="checkbox" value="{{ line.selection_key }}" data-cents="{{ line.amount_cents }}" checked form="billing-form-{{ group.contract.id }}">
                 </label>
               </td>
               <td>
@@ -97,20 +101,11 @@
           </tbody>
         </table>
       </div>
-      <form id="billing-form-{{ group.contract.id }}" class="form-actions billing-actions" method="post" action="/billing/create">
-        <input type="hidden" name="contract_id" value="{{ group.contract.id }}">
-        <input type="hidden" name="period_start" value="{{ period_start }}">
-        <input type="hidden" name="period_end" value="{{ period_end }}">
-        {% if include_licenses %}<input type="hidden" name="include_licenses" value="true">{% endif %}
-        {% if include_services %}<input type="hidden" name="include_services" value="true">{% endif %}
-        {% if include_variable_costs %}<input type="hidden" name="include_variable_costs" value="true">{% endif %}
-        {% if include_flat_fees %}<input type="hidden" name="include_flat_fees" value="true">{% endif %}
-        <button class="button primary" type="submit">Ausgewaehlte Positionen abrechnen</button>
-      </form>
+      {% include "billing_actions.html" %}
     </div>
   </details>
   {% else %}
-  <p class="empty">Keine abrechenbaren Positionen im gewaehlten Zeitraum.</p>
+  <p class="empty">Keine abrechenbaren Positionen im gewählten Zeitraum.</p>
   {% endfor %}
 </section>
 
@@ -118,7 +113,7 @@
 <section class="analytics-band">
   <div class="section-title">
     <h2>Potenzielle Erfolgsboni</h2>
-    <strong>{{ potential_bonus_groups | length }} Vertrag{% if potential_bonus_groups | length != 1 %}e{% endif %}</strong>
+    <strong>{{ potential_bonus_groups | length }} {{ 'Vertrag' if potential_bonus_groups | length == 1 else 'Verträge' }}</strong>
   </div>
 
   {% for group in potential_bonus_groups %}
@@ -177,7 +172,7 @@
           <th>Unternehmen</th>
           <th>Vertrag</th>
           <th>Zeitraum</th>
-          <th>Rabatt</th>
+          <th title="Rabatt / Zuschlag">Anpassung</th>
           <th>Netto</th>
           <th>Brutto</th>
           <th>Status</th>
@@ -192,7 +187,7 @@
           <td>{{ invoice.company_name }}</td>
           <td>{{ invoice.contract_number }}</td>
           <td>{{ invoice.period_start | date_de }} - {{ invoice.period_end | date_de }}</td>
-          <td>{{ invoice.discount_cents | money(invoice.currency) }}</td>
+          <td>{{ invoice.discount_cents | adjustment_money(invoice.currency) }}</td>
           <td>{{ invoice.total_cents | money(invoice.currency) }}</td>
           <td>{{ (invoice.gross_total_cents or invoice.total_cents) | money(invoice.currency) }}</td>
           <td><span class="status {{ invoice.status }}">{{ invoice.status | status_label }}</span></td>
@@ -205,3 +200,4 @@
   </div>
 </section>
 {% endblock %}
+{% block scripts %}<script src="/static/billing-selection.js?v=1" defer></script>{% endblock %}

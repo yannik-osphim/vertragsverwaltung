@@ -63,6 +63,7 @@
 
     quill.on("text-change", function () {
       syncTextarea(textarea, quill);
+      if (textarea.closest("[data-invoice-line]")) textarea.dispatchEvent(new Event("input", { bubbles: true }));
     });
 
     if (textarea.form) {

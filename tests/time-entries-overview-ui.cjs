@@ -22,7 +22,7 @@ const { chromium } = require('playwright');
     const menu = name => page.getByRole('button', { name, exact: true }).click();
     async function reset() {
       await menu('Tabellenaktionen');
-      await page.getByRole('button', { name: 'Ansicht zuruecksetzen' }).click();
+      await page.getByRole('button', { name: 'Ansicht zurücksetzen' }).click();
     }
     async function contained() {
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Page overflows');
@@ -36,9 +36,9 @@ const { chromium } = require('playwright');
     assert.equal(await rows.count(), 10);
     assert.equal(await page.locator('.compact-page-info').textContent(), '1–10 / 17');
     assert.equal(await page.getByRole('button', { name: 'Vorherige Seite' }).isDisabled(), true);
-    await page.getByRole('button', { name: 'Naechste Seite' }).click();
+    await page.getByRole('button', { name: 'Nächste Seite' }).click();
     assert.equal(await rows.count(), 7);
-    assert.equal(await page.getByRole('button', { name: 'Naechste Seite' }).isDisabled(), true);
+    assert.equal(await page.getByRole('button', { name: 'Nächste Seite' }).isDisabled(), true);
     await search.fill('Dokumentation Manke');
     assert.equal(await rows.count(), 1);
     assert.match(await rows.textContent(), /Suchwort Dokumentation/);
@@ -107,7 +107,9 @@ const { chromium } = require('playwright');
     await contained();
     assert(await page.locator('.compact-table-scroll').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
     await page.screenshot({ path: path.join(os.tmpdir(), 'osphim-time-overview-desktop-light.png'), fullPage: true });
+    await page.locator('.user-menu summary').click();
     await page.locator('[data-theme-toggle]').click();
+    await page.keyboard.press('Escape');
     await page.screenshot({ path: path.join(os.tmpdir(), 'osphim-time-overview-desktop-dark.png'), fullPage: true });
     await rows.first().locator('.row-action-trigger').click();
     await page.locator('.row-action-menu[open] .row-action-list').waitFor();
@@ -127,7 +129,9 @@ const { chromium } = require('playwright');
     }
     await page.setViewportSize({ width: 390, height: 844 });
     await page.screenshot({ path: path.join(os.tmpdir(), 'osphim-time-overview-mobile-dark.png'), fullPage: true });
+    await page.locator('.user-menu summary').click();
     await page.locator('[data-theme-toggle]').click();
+    await page.keyboard.press('Escape');
     await menu('Filter');
     await contained();
     await page.screenshot({ path: path.join(os.tmpdir(), 'osphim-time-overview-mobile-filter-light.png'), fullPage: true });

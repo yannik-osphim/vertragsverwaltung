@@ -5,6 +5,7 @@ from hashlib import sha256
 from html import escape as html_escape
 from html.parser import HTMLParser
 from io import BytesIO
+import json
 import logging
 import os
 import re
@@ -82,12 +83,12 @@ def validate_runtime_security() -> None:
         raise RuntimeError("ALLOWED_HOSTS must be set to concrete host names in production.")
 
 PERMISSIONS = [
-    ("companies.view", "Unternehmen ansehen", "Unternehmen und Vertragsuebersichten ansehen."),
+    ("companies.view", "Unternehmen ansehen", "Unternehmen und Vertragsübersichten ansehen."),
     ("companies.manage", "Unternehmen verwalten", "Unternehmen anlegen und bearbeiten."),
-    ("contracts.view", "Vertraege ansehen", "Vertraege, Lizenzen, Dienstleistungen und Pauschalen ansehen."),
-    ("contracts.manage", "Vertraege verwalten", "Vertraege, Lizenzen, Dienstleistungen und Pauschalen pflegen."),
-    ("time.create", "Stunden erfassen", "Eigene Aufwaende erfassen."),
-    ("time.approve", "Stunden freigeben", "Aufwaende fuer Controlling und Abrechnung freigeben."),
+    ("contracts.view", "Verträge ansehen", "Verträge, Lizenzen, Dienstleistungen und Pauschalen ansehen."),
+    ("contracts.manage", "Verträge verwalten", "Verträge, Lizenzen, Dienstleistungen und Pauschalen pflegen."),
+    ("time.create", "Stunden erfassen", "Eigene Aufwände erfassen."),
+    ("time.approve", "Stunden freigeben", "Aufwände für Controlling und Abrechnung freigeben."),
     ("billing.create", "Rechnungen erstellen", "Rechnungen erzeugen und finalisieren."),
     ("analytics.view", "Analytics ansehen", "Auswertungen und betriebliche Kennzahlen ansehen."),
     ("catalog.manage", "Katalog verwalten", "Lizenz-, Dienstleistungs- und Pauschalarten inklusive DATEV-Konten pflegen."),
@@ -97,9 +98,9 @@ PERMISSIONS = [
 ]
 
 ROLE_DEFINITIONS = [
-    ("admin", "Superadmin", "Voller Zugriff auf das System inklusive Loeschrechten."),
+    ("admin", "Superadmin", "Voller Zugriff auf das System inklusive Löschrechten."),
     ("manager", "Manager", "Operativer Zugriff ohne Verwaltung."),
-    ("consultant", "Consultant", "Ausschliesslich Erfassung eigener Dienstleistungsstunden."),
+    ("consultant", "Consultant", "Ausschließlich Erfassung eigener Dienstleistungsstunden."),
 ]
 
 ACTIVE_ROLE_NAMES = ("admin", "manager", "consultant")
@@ -144,9 +145,9 @@ DATA_TYPES = {
 BILLING_FREQUENCIES = {
     "once": {"label": "Einmalig", "months": 0, "periods_per_year": 1},
     "monthly": {"label": "Monatlich", "months": 1, "periods_per_year": 12},
-    "quarterly": {"label": "Vierteljaehrlich", "months": 3, "periods_per_year": 4},
-    "semiannual": {"label": "Halbjaehrlich", "months": 6, "periods_per_year": 2},
-    "annual": {"label": "Jaehrlich", "months": 12, "periods_per_year": 1},
+    "quarterly": {"label": "Vierteljährlich", "months": 3, "periods_per_year": 4},
+    "semiannual": {"label": "Halbjährlich", "months": 6, "periods_per_year": 2},
+    "annual": {"label": "Jährlich", "months": 12, "periods_per_year": 1},
 }
 
 BILLING_STRATEGIES = {
@@ -211,7 +212,7 @@ LOGO_EXTENSIONS = {
 
 DEFAULT_LICENSE_TYPES = [
     ("Cloud Suite Core", "4400", "Wiederkehrende SaaS-Kernlizenz"),
-    ("Analytics Modul", "4401", "Lizenz fuer Reporting- und Analytics-Funktionen"),
+    ("Analytics Modul", "4401", "Lizenz für Reporting- und Analytics-Funktionen"),
     ("Compliance Reporting Seats", "4402", "Benutzerbasierte Compliance-Lizenz"),
     ("API Add-on", "4403", "Technisches Integrationsmodul"),
 ]
@@ -219,7 +220,7 @@ DEFAULT_LICENSE_TYPES = [
 DEFAULT_SERVICE_TYPES = [
     ("Fachberatung", "8400", 15000, "Beratungsleistung nach Aufwand"),
     ("Integration", "8401", 17500, "Technische Integrationsleistung"),
-    ("Regulatorischer Support", "8402", 16500, "Support fuer Audit, Compliance und Reporting"),
+    ("Regulatorischer Support", "8402", 16500, "Support für Audit, Compliance und Reporting"),
     ("Projektmanagement", "8403", 14000, "Projektsteuerung und Koordination"),
 ]
 
@@ -272,8 +273,10 @@ def parse_amount_to_cents(value: str) -> int:
     try:
         amount = Decimal(normalized).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     except InvalidOperation as exc:
-        raise ValueError("Bitte einen gueltigen Betrag eingeben.") from exc
+        raise ValueError("Bitte einen gültigen Betrag eingeben.") from exc
 
+    if not amount.is_finite():
+        raise ValueError("Bitte einen gültigen Betrag eingeben.")
     if amount < 0:
         raise ValueError("Der Betrag darf nicht negativ sein.")
 
@@ -285,9 +288,9 @@ def parse_hours(value: str) -> Decimal:
     try:
         hours = Decimal(normalized).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     except InvalidOperation as exc:
-        raise ValueError("Bitte einen gueltigen Aufwand eingeben.") from exc
+        raise ValueError("Bitte einen gültigen Aufwand eingeben.") from exc
     if not hours.is_finite() or hours <= 0:
-        raise ValueError("Aufwand muss groesser als 0 sein.")
+        raise ValueError("Aufwand muss größer als 0 sein.")
     return hours
 
 
@@ -298,7 +301,7 @@ def parse_optional_decimal(value: str | None) -> Decimal | None:
     try:
         amount = Decimal(normalized).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     except InvalidOperation as exc:
-        raise ValueError("Bitte eine gueltige Zahl eingeben.") from exc
+        raise ValueError("Bitte eine gültige Zahl eingeben.") from exc
     if amount < 0:
         raise ValueError("Der Wert darf nicht negativ sein.")
     return amount
@@ -309,7 +312,7 @@ def parse_optional_positive_decimal(value: str | None, default: Decimal | None =
     if amount is None:
         return default
     if amount <= 0:
-        raise ValueError("Der Wert muss groesser als 0 sein.")
+        raise ValueError("Der Wert muss größer als 0 sein.")
     return amount
 
 
@@ -416,9 +419,9 @@ def rich_text(value: str | None) -> Markup:
 
 
 def normalize_characteristic_key(value: str | None) -> str:
-    cleaned = required_text(value, "Schluessel").lower().replace(" ", "_")
+    cleaned = required_text(value, "Schlüssel").lower().replace(" ", "_")
     if not all(character.isalnum() or character == "_" for character in cleaned):
-        raise ValueError("Der Schluessel darf nur Buchstaben, Zahlen und Unterstriche enthalten.")
+        raise ValueError("Der Schlüssel darf nur Buchstaben, Zahlen und Unterstriche enthalten.")
     return cleaned
 
 
@@ -427,6 +430,12 @@ def money(value: int | None, currency: str = "EUR") -> str:
     amount = cents / 100
     formatted = f"{amount:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
     return f"{formatted} {currency}"
+
+
+def adjustment_money(discount_cents: int | None, currency: str = "EUR") -> str:
+    # Storage uses deductions; the UI shows the signed effect on the net amount.
+    change = -(discount_cents or 0)
+    return ("+" if change > 0 else "") + money(change, currency)
 
 
 def amount_input(value: int | None) -> str:
@@ -509,8 +518,8 @@ def rate_input(hourly_rate_cents: int | None) -> str:
     return amount_input(rate_cents_for_display(hourly_rate_cents))
 
 
-def work_quantity_text(hours: float | Decimal | None) -> str:
-    settings = app_settings()
+def work_quantity_text(hours: float | Decimal | None, settings: dict[str, Any] | None = None) -> str:
+    settings = settings or app_settings()
     hour_value = Decimal(str(hours or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     if settings["billing_rate_unit"] == "day":
         days = (hour_value / settings["workday_hours"]).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
@@ -554,14 +563,14 @@ def parse_rate_to_hourly_cents(value: str) -> int:
 
 def validate_contract_item_status(value: str) -> str:
     if value not in CONTRACT_ITEM_STATUSES:
-        raise ValueError("Bitte einen gueltigen Status auswaehlen.")
+        raise ValueError("Bitte einen gültigen Status auswählen.")
     return value
 
 
 def validate_flat_fee_kind(value: str | None) -> str:
     selected = (value or "work_package").strip()
     if selected not in FLAT_FEE_KINDS:
-        raise ValueError("Bitte eine gueltige Pauschalenart auswaehlen.")
+        raise ValueError("Bitte eine gültige Pauschalenart auswählen.")
     return selected
 
 
@@ -572,7 +581,7 @@ def validate_flat_fee_approval_status(value: str | None, fee_kind: str) -> str:
     if selected == "not_applicable":
         return "pending"
     if selected not in {"pending", "approved", "rejected"}:
-        raise ValueError("Bitte einen gueltigen Freigabestatus auswaehlen.")
+        raise ValueError("Bitte einen gültigen Freigabestatus auswählen.")
     return selected
 
 
@@ -594,7 +603,7 @@ def vat_treatment_label(value: str | None) -> str:
 
 def discount_type_label(value: str | None) -> str:
     if value == "line_items":
-        return "Positionsrabatte"
+        return "Positionsanpassungen"
     return DISCOUNT_TYPES.get(value or "none", value or "-")
 
 
@@ -613,21 +622,21 @@ def flat_fee_approval_label(value: str | None) -> str:
 def validate_vat_treatment(value: str | None) -> str:
     selected = (value or "standard").strip()
     if selected not in VAT_TREATMENTS:
-        raise ValueError("Bitte eine gueltige Umsatzsteuer-Option auswaehlen.")
+        raise ValueError("Bitte eine gültige Umsatzsteuer-Option auswählen.")
     return selected
 
 
 def validate_discount_type(value: str | None) -> str:
     selected = (value or "none").strip()
     if selected not in DISCOUNT_TYPES:
-        raise ValueError("Bitte eine gueltige Rabattart auswaehlen.")
+        raise ValueError("Bitte eine gültige Rabattart auswählen.")
     return selected
 
 
 def validate_line_discount_unit(value: str | None) -> str:
     selected = (value or "absolute").strip()
     if selected not in LINE_DISCOUNT_UNITS:
-        raise ValueError("Bitte eine gueltige Rabatteinheit auswaehlen.")
+        raise ValueError("Bitte eine gültige Rabatteinheit auswählen.")
     return selected
 
 
@@ -637,21 +646,33 @@ def calculate_discount_cents(subtotal_cents: int, discount_type: str | None, dis
     value = (discount_value or "").strip()
     if selected_type == "none":
         return 0
+    if not value:
+        return 0
+    if not re.fullmatch(r"-?(?:[0-9]+(?:[.,][0-9]+)?|[.,][0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+,[0-9]+)", value):
+        raise ValueError("Bitte einen gültigen Rabatt oder Zuschlag eingeben.")
+    magnitude = parse_amount_to_cents(value.removeprefix("-"))
+    if magnitude > 2_147_483_647:
+        raise ValueError("Der Rabatt oder Zuschlag ist zu hoch.")
+    signed_value = -magnitude if value.startswith("-") else magnitude
     if selected_type == "percent":
-        percent_value = parse_optional_decimal(value)
-        if percent_value is None:
-            percent_value = Decimal("0")
-        if percent_value < 0 or percent_value > 100:
-            raise ValueError("Prozentuale Rabatte muessen zwischen 0 und 100 liegen.")
-        return min(subtotal, cents_from_decimal(Decimal(subtotal) * percent_value / Decimal("100")))
-    amount_cents = parse_amount_to_cents(value or "0")
-    if amount_cents < 0:
-        raise ValueError("Absolute Rabatte duerfen nicht negativ sein.")
-    return min(subtotal, amount_cents)
+        if signed_value > 10000:
+            raise ValueError("Prozentuale Rabatte dürfen 100 % nicht übersteigen.")
+        return cents_from_decimal(Decimal(subtotal) * signed_value / 10000)
+    return min(subtotal, signed_value)
 
 
-def normalize_line_discount(subtotal_cents: int, unit: str | None, value: str | None) -> dict[str, Any]:
+def normalize_line_discount(
+    subtotal_cents: int, unit: str | None, value: str | None, kind: str | None = None,
+) -> dict[str, Any]:
     cleaned_value = (value or "").strip()
+    # Older forms and saved records use a signed value without a separate selector.
+    if kind is not None:
+        if kind not in {"discount", "surcharge"}:
+            raise ValueError("Bitte Rabatt oder Zuschlag auswählen.")
+        if cleaned_value.startswith(("-", "+")):
+            raise ValueError("Bitte den Wert ohne Vorzeichen eingeben.")
+        if kind == "surcharge" and cleaned_value:
+            cleaned_value = "-" + cleaned_value
     if not cleaned_value:
         return {
             "discount_type": "none",
@@ -670,7 +691,7 @@ def normalize_line_discount(subtotal_cents: int, unit: str | None, value: str | 
 def validate_billing_frequency(value: str, fallback: str | None = None) -> str:
     selected = (value or fallback or "").strip()
     if selected not in BILLING_FREQUENCIES:
-        raise ValueError("Bitte eine gueltige Abrechnungsmodalitaet auswaehlen.")
+        raise ValueError("Bitte eine gültige Abrechnungsmodalität auswählen.")
     return selected
 
 
@@ -689,12 +710,12 @@ def normalize_flat_fee_fields(
         parsed_expected_success_date = parse_iso_date(expected_success_date)
         parsed_success_date = parse_iso_date(success_date)
     except ValueError as exc:
-        raise ValueError("Bitte gueltige Erfolgsdaten eingeben.") from exc
+        raise ValueError("Bitte gültige Erfolgsdaten eingeben.") from exc
     item_approval_status = validate_flat_fee_approval_status(approval_status, item_kind)
 
     if item_kind == "success_bonus":
         if not cleaned_success_condition:
-            raise ValueError("Erfolgsbedingung ist fuer Erfolgsboni verpflichtend.")
+            raise ValueError("Erfolgsbedingung ist für Erfolgsboni verpflichtend.")
         item_billing_frequency = "once"
         if item_approval_status == "approved" and parsed_success_date is None:
             parsed_success_date = date.today()
@@ -717,7 +738,7 @@ def normalize_flat_fee_fields(
 def validate_billing_strategy(value: str | None) -> str:
     selected = (value or "standard").strip()
     if selected not in BILLING_STRATEGIES:
-        raise ValueError("Bitte eine gueltige Abrechnungsstrategie auswaehlen.")
+        raise ValueError("Bitte eine gültige Abrechnungsstrategie auswählen.")
     return selected
 
 
@@ -843,7 +864,7 @@ def save_company_logo(logo: UploadFile | None) -> tuple[str | None, str | None]:
     original_filename = Path(logo.filename or "").name
     extension = Path(original_filename).suffix.lower()
     if extension not in LOGO_EXTENSIONS:
-        raise ValueError("Bitte ein gueltiges Logo als PNG, JPG oder WebP hochladen.")
+        raise ValueError("Bitte ein gültiges Logo als PNG, JPG oder WebP hochladen.")
 
     stored_filename = f"{datetime.now().strftime('%Y%m%d%H%M%S')}-{secrets.token_hex(8)}{extension}"
     target = database.LOGO_DIR / stored_filename
@@ -1182,7 +1203,7 @@ def ensure_sample_data() -> None:
             "Acme Manufacturing GmbH",
             "K-10001",
             "Industrie",
-            "Strategischer Kunde mit mehreren rollierenden Lizenz- und Beratungsvertraegen.",
+            "Strategischer Kunde mit mehreren rollierenden Lizenz- und Beratungsverträgen.",
         )
         beta_id = insert_company(
             "Beta Health",
@@ -1507,6 +1528,7 @@ app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 templates = Jinja2Templates(directory=str(TEMPLATE_DIR))
 templates.env.globals["table_asset_url"] = lambda name: f"/static/{name}?v={TABLE_ASSET_VERSIONS[name]}"
 templates.env.filters["money"] = money
+templates.env.filters["adjustment_money"] = adjustment_money
 templates.env.filters["date_de"] = date_de
 templates.env.filters["datetime_de"] = datetime_de
 templates.env.filters["hours_de"] = hours_de
@@ -1552,7 +1574,7 @@ def get_current_user(request: Request) -> dict[str, Any] | None:
     with database.connect() as connection:
         row = connection.execute(
             """
-            SELECT users.id, users.username, users.full_name, users.email, users.active,
+            SELECT users.id, users.username, users.full_name, users.email, users.active, users.table_preferences,
                    roles.name AS role_name, roles.label AS role_label
             FROM users
             JOIN roles ON roles.id = users.role_id
@@ -1565,6 +1587,7 @@ def get_current_user(request: Request) -> dict[str, Any] | None:
         return None
 
     user = dict(row)
+    user["table_preferences"] = json.loads(user["table_preferences"] or "{}")
     user["permissions"] = permissions_for_user(user["id"])
     return user
 
@@ -1583,6 +1606,31 @@ def require_user(request: Request) -> dict[str, Any]:
     return user
 
 
+@app.put("/preferences/tables/{view}")
+def update_table_preferences(
+    view: str, request: Request, hidden: list[int] | None = None,
+    user: dict[str, Any] = Depends(require_user),
+):
+    if request.headers.get("x-table-view") != "1" or not re.fullmatch(r"[a-z0-9_-]{1,80}", view):
+        raise HTTPException(status_code=400, detail="Ungültige Tabellenansicht.")
+    if hidden is not None and (len(hidden) > 64 or any(index not in range(64) for index in hidden)):
+        raise HTTPException(status_code=400, detail="Ungültige Spaltenauswahl.")
+    with database.connect() as connection:
+        row = connection.execute(
+            "SELECT table_preferences FROM users WHERE id = ?" + (" FOR UPDATE" if database.IS_POSTGRES else ""),
+            (user["id"],),
+        ).fetchone()
+        preferences = json.loads(row["table_preferences"] or "{}")
+        if hidden is None:
+            preferences.pop(view, None)
+        else:
+            preferences[view] = sorted(set(hidden))
+        if len(preferences) > 100:
+            raise HTTPException(status_code=400, detail="Zu viele Tabellenansichten.")
+        connection.execute("UPDATE users SET table_preferences = ? WHERE id = ?", (json.dumps(preferences), user["id"]))
+    return {"saved": True}
+
+
 def has_permission(user: dict[str, Any] | None, permission: str) -> bool:
     return bool(user and (is_superadmin(user) or permission in user.get("permissions", [])))
 
@@ -1590,7 +1638,7 @@ def has_permission(user: dict[str, Any] | None, permission: str) -> bool:
 def require_permission(permission: str):
     def dependency(user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
         if not has_permission(user, permission):
-            raise HTTPException(status_code=403, detail="Keine Berechtigung fuer diese Aktion.")
+            raise HTTPException(status_code=403, detail="Keine Berechtigung für diese Aktion.")
         return user
 
     return dependency
@@ -1619,7 +1667,7 @@ def breadcrumbs_for_path(path: str) -> list[dict[str, str]]:
         return items
 
     if path.startswith("/contracts"):
-        items = [{"label": "Stammdaten", "href": "/companies"}, {"label": "Vertraege", "href": "/contracts"}]
+        items = [{"label": "Stammdaten", "href": "/companies"}, {"label": "Verträge", "href": "/contracts"}]
         if path == "/contracts/new":
             items.append({"label": "Neu", "href": path})
         elif path.endswith("/document"):
@@ -1630,10 +1678,10 @@ def breadcrumbs_for_path(path: str) -> list[dict[str, str]]:
             parts = path.strip("/").split("/")
             contract_path = f"/contracts/{parts[1]}" if len(parts) > 1 else "/contracts"
             labels = {
-                "licenses": "Lizenz hinzufuegen",
-                "services": "Dienstleistung hinzufuegen",
-                "variable-costs": "Kostensatz hinzufuegen",
-                "flat-fees": "Pauschale hinzufuegen",
+                "licenses": "Lizenz hinzufügen",
+                "services": "Dienstleistung hinzufügen",
+                "variable-costs": "Kostensatz hinzufügen",
+                "flat-fees": "Pauschale hinzufügen",
             }
             items.append({"label": "Detail", "href": contract_path})
             items.append({"label": labels.get(parts[2], "Neu") if len(parts) > 2 else "Neu", "href": path})
@@ -1668,7 +1716,7 @@ def breadcrumbs_for_path(path: str) -> list[dict[str, str]]:
         items = [{"label": "Stunden", "href": "/time-entries/new"}]
         if path == "/time-entries":
             items[0]["href"] = "/time-entries"
-            items.append({"label": "Uebersicht", "href": path})
+            items.append({"label": "Übersicht", "href": path})
         elif path == "/time-entries/new":
             items.append({"label": "Erfassen", "href": path})
         elif path.endswith("/edit"):
@@ -1708,7 +1756,7 @@ def breadcrumbs_for_path(path: str) -> list[dict[str, str]]:
         return [{"label": "Verwaltung", "href": "/settings"}, {"label": "Benutzer", "href": path}]
 
     if path.startswith("/api-keys"):
-        items = [{"label": "Verwaltung", "href": "/settings"}, {"label": "API-Schluessel", "href": "/api-keys"}]
+        items = [{"label": "Verwaltung", "href": "/settings"}, {"label": "API-Schlüssel", "href": "/api-keys"}]
         if path.endswith("/new"):
             items.append({"label": "Neu", "href": path})
         elif path.endswith(("/edit", "/update")):
@@ -1813,7 +1861,7 @@ def administration_navigation(user: dict[str, Any] | None, path: str) -> list[di
         ("Katalog", "/catalog", "catalog.manage"),
         ("Merkmale", "/characteristics", "characteristics.manage"),
         ("Benutzer", "/users", "users.manage"),
-        ("API-Schluessel", "/api-keys", None),
+        ("API-Schlüssel", "/api-keys", None),
         ("Benachrichtigungen", "/notifications", None),
     )
     return [
@@ -1838,6 +1886,7 @@ def render(
         "user": user,
         "today": today_iso(),
         "settings": settings,
+        "table_view": template_name.removesuffix(".html"),
         "rate_unit_label": "Tagessatz" if settings["billing_rate_unit"] == "day" else "Stundensatz",
         "work_unit_label": "Arbeitstage" if settings["billing_rate_unit"] == "day" else "Stunden",
         "hours_per_workday": hours_de(settings["workday_hours"]),
@@ -1854,7 +1903,9 @@ def render(
         "status_labels": STATUS_LABELS,
         "has_permission": lambda key: has_permission(user, key),
         "is_superadmin": is_superadmin(user),
-        "billing_nav_count": billing_nav_group_count(user),
+        "billing_nav_count": (
+            context["billing_nav_count"] if context and "billing_nav_count" in context else billing_nav_group_count(user)
+        ),
         "breadcrumbs": breadcrumbs_for_path(path) if user else [],
         "back_url": back_url_for_path(path, user) if user else "",
         "administration_items": administration_items,
@@ -2068,7 +2119,8 @@ def contract_options() -> list[dict[str, Any]]:
     with database.connect() as connection:
         rows = connection.execute(
             """
-            SELECT contracts.id, contracts.contract_number, contracts.title, companies.name AS company_name
+            SELECT contracts.id, contracts.contract_number, contracts.title, companies.name AS company_name,
+                   contracts.start_date, contracts.service_billing_frequency, contracts.currency
             FROM contracts
             JOIN companies ON companies.id = contracts.company_id
             ORDER BY companies.name, contracts.title
@@ -2161,8 +2213,8 @@ def enrich_notification_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]
         due_date = parse_iso_date(item.get("due_date"))
         item["timing_text"] = notification_timing_text(due_date) if due_date else "-"
         item["severity_label"] = {
-            "overdue": "Ueberfaellig",
-            "reminder": "Bald faellig",
+            "overdue": "Überfällig",
+            "reminder": "Bald fällig",
             "open": "Hinweis",
         }.get(item.get("severity"), "Hinweis")
         enriched.append(item)
@@ -2355,11 +2407,11 @@ def bookable_work_item_options(
 def parse_work_item_key(value: str) -> tuple[str, int]:
     kind, _, raw_id = (value or "").partition(":")
     if kind not in {"service", "flat_fee"} or not raw_id:
-        raise ValueError("Bitte eine Dienstleistung oder Pauschale auswaehlen.")
+        raise ValueError("Bitte eine Dienstleistung oder Pauschale auswählen.")
     try:
         item_id = int(raw_id)
     except ValueError as exc:
-        raise ValueError("Bitte eine gueltige Leistung auswaehlen.") from exc
+        raise ValueError("Bitte eine gültige Leistung auswählen.") from exc
     return kind, item_id
 
 
@@ -2660,6 +2712,31 @@ def fetch_contract_bundle(contract_id: int) -> dict[str, Any]:
     }
 
 
+def parse_license_end(value: str | None, start: date) -> date | None:
+    if not value:
+        return None
+    if re.fullmatch(r"[0-9]{4}-[0-9]{2}", value):
+        month = date.fromisoformat(value + "-01")
+        end = month.replace(day=calendar.monthrange(month.year, month.month)[1])
+    else:
+        end = date.fromisoformat(value)
+        if end.day != calendar.monthrange(end.year, end.month)[1]:
+            raise ValueError("Das Lizenzende muss der letzte Tag eines Monats sein.")
+    if end < start:
+        raise ValueError("Enddatum darf nicht vor dem Startdatum liegen.")
+    return end
+
+
+def months_inclusive(start: date, end: date) -> int:
+    return (end.year - start.year) * 12 + end.month - start.month + 1
+
+
+def license_month_amount(annual_cents: int, quantity: float, months: int, offset: int = 0) -> int:
+    # Round cumulative instalments so twelve monthly charges add up to the annual price.
+    total = Decimal(annual_cents) * Decimal(str(quantity))
+    return cents_from_decimal(total * (offset + months) / 12) - cents_from_decimal(total * offset / 12)
+
+
 def license_billing_lines(contract: dict[str, Any], period_start: date, period_end: date) -> list[dict[str, Any]]:
     contract_start = parse_iso_date(contract["start_date"]) or period_start
     contract_end = parse_iso_date(contract["end_date"]) or date(9999, 12, 31)
@@ -2719,10 +2796,10 @@ def license_billing_lines(contract: dict[str, Any], period_start: date, period_e
             current_annual_amount_cents = license_current_annual_amount_cents(
                 license_row,
                 contract,
-                segment_start,
+                min(segment_end, max(anchor_start, segment_start)),
             )
-            amount_cents = cents_from_decimal(
-                Decimal(current_annual_amount_cents) * Decimal(str(license_row["quantity"] or 0))
+            amount_cents = license_month_amount(
+                current_annual_amount_cents, license_row["quantity"], min(12, months_inclusive(segment_start, segment_end))
             )
             if amount_cents <= 0:
                 return
@@ -2749,53 +2826,51 @@ def license_billing_lines(contract: dict[str, Any], period_start: date, period_e
             return
 
         months_per_period = frequency["months"]
-        periods_per_year = Decimal(frequency["periods_per_year"])
-        interval_start = anchor_start
-        while interval_start <= billable_window_end and interval_start <= segment_end:
-            interval_end = add_months(interval_start, months_per_period) - timedelta(days=1)
-            billable_from = interval_start - timedelta(days=lead_days)
-            if interval_end >= period_start and billable_from <= period_end:
-                overlap_start = max(interval_start, segment_start)
-                overlap_end = min(interval_end, segment_end)
-                if overlap_start <= overlap_end:
-                    billing_key = (
-                        f"license:{license_row['id']}:{interval_start.isoformat()}:{interval_end.isoformat()}"
+        # Keep the original reservation keys, including legacy day-of-month anchors.
+        key_start = anchor_start
+        month_start = anchor_start.replace(day=1)
+        while month_start <= min(billable_window_end, segment_end):
+            next_month = add_months(month_start, months_per_period)
+            next_key_start = add_months(key_start, months_per_period)
+            key_end = next_key_start - timedelta(days=1)
+            billing_key = f"license:{license_row['id']}:{key_start.isoformat()}:{key_end.isoformat()}"
+            overlap_start = max(month_start, segment_start)
+            overlap_end = min(next_month - timedelta(days=1), segment_end)
+            if (overlap_start <= overlap_end and overlap_end >= period_start
+                    and overlap_start <= billable_window_end and billing_key not in reserved_keys):
+                # Apply the anniversary price for the licence year containing this instalment.
+                license_start = parse_iso_date(license_row["start_date"]) or anchor_start
+                offset = months_inclusive(license_start, overlap_start) - 1
+                anniversary = add_months(license_start, (offset // 12) * 12)
+                annual_cents = license_current_annual_amount_cents(
+                    license_row, contract, min(anniversary, overlap_end)
+                )
+                months = months_inclusive(overlap_start, overlap_end)
+                amount_cents = license_month_amount(
+                    annual_cents, license_row["quantity"], months, offset % 12
+                )
+                if amount_cents > 0:
+                    lines.append(
+                        {
+                            "item_type": "license",
+                            "source_id": license_row["id"],
+                            "datev_account": license_row["datev_account"],
+                            "billing_key": billing_key,
+                            "selection_key": billing_key,
+                            "description": billing_position_description(
+                                license_row["name"],
+                                license_row["notes"],
+                                f"{frequency['label']} {date_de(overlap_start)} bis {date_de(overlap_end)}",
+                            ),
+                            "quantity_text": f"{quantity_de(license_row['quantity'])} Lizenz(en)",
+                            "amount_cents": amount_cents,
+                            "period_start": overlap_start,
+                            "period_end": overlap_end,
+                            "time_entry_ids": [],
+                        }
                     )
-                    if billing_key not in reserved_keys:
-                        interval_days = Decimal((interval_end - interval_start).days + 1)
-                        overlap_days = Decimal((overlap_end - overlap_start).days + 1)
-                        current_annual_amount_cents = license_current_annual_amount_cents(
-                            license_row,
-                            contract,
-                            interval_start,
-                        )
-                        period_amount = (
-                            Decimal(current_annual_amount_cents)
-                            * Decimal(str(license_row["quantity"]))
-                            / periods_per_year
-                        )
-                        amount_cents = cents_from_decimal(period_amount * overlap_days / interval_days)
-                        if amount_cents > 0:
-                            lines.append(
-                                {
-                                    "item_type": "license",
-                                    "source_id": license_row["id"],
-                                    "datev_account": license_row["datev_account"],
-                                    "billing_key": billing_key,
-                                    "selection_key": billing_key,
-                                    "description": billing_position_description(
-                                        license_row["name"],
-                                        license_row["notes"],
-                                        f"{frequency['label']} {date_de(overlap_start)} bis {date_de(overlap_end)}",
-                                    ),
-                                    "quantity_text": f"{quantity_de(license_row['quantity'])} Lizenz(en)",
-                                    "amount_cents": amount_cents,
-                                    "period_start": overlap_start,
-                                    "period_end": overlap_end,
-                                    "time_entry_ids": [],
-                                }
-                            )
-            interval_start = add_months(interval_start, months_per_period)
+            month_start = next_month
+            key_start = next_key_start
 
     for license_row in licenses:
         license_start = parse_iso_date(license_row["start_date"]) or contract_start
@@ -2813,21 +2888,22 @@ def license_billing_lines(contract: dict[str, Any], period_start: date, period_e
             contract["license_billing_frequency"],
         )
         if strategy == "first_year_then_renewal":
-            first_year_end = add_months(license_start, 12) - timedelta(days=1)
+            renewal_start = add_months(license_start, 12)
+            first_year_end = renewal_start.replace(day=1) - timedelta(days=1)
+            key_end = renewal_start - timedelta(days=1)
             append_license_period_lines(
                 license_row,
                 first_year_frequency,
                 license_start,
                 effective_start,
                 min(first_year_end, effective_end),
-                f"first-year-once:{license_start.isoformat()}:{first_year_end.isoformat()}",
+                f"first-year-once:{license_start.isoformat()}:{key_end.isoformat()}",
             )
-            renewal_start = add_months(license_start, 12)
             append_license_period_lines(
                 license_row,
                 renewal_frequency,
                 renewal_start,
-                max(renewal_start, effective_start),
+                max(renewal_start.replace(day=1), effective_start),
                 effective_end,
                 f"renewal-once:{renewal_start.isoformat()}:{effective_end.isoformat()}",
             )
@@ -3093,6 +3169,8 @@ def service_billing_lines(
     period_start: date,
     period_end: date,
     include_travel_costs: bool = True,
+    *,
+    preview_submitted: bool = False,
 ) -> list[dict[str, Any]]:
     contract_id = contract["id"]
     contract_start = parse_iso_date(contract["start_date"]) or period_start
@@ -3108,7 +3186,7 @@ def service_billing_lines(
             JOIN services ON services.id = service_time_entries.service_id
             JOIN service_types ON service_types.id = services.service_type_id
             WHERE service_time_entries.contract_id = ?
-              AND service_time_entries.status = 'approved'
+              AND service_time_entries.status IN ('approved', ?)
               AND service_time_entries.invoice_id IS NULL
               AND NOT EXISTS (
                   SELECT 1
@@ -3119,7 +3197,8 @@ def service_billing_lines(
               AND COALESCE(service_time_entries.start_date, service_time_entries.work_date) <= ?
             ORDER BY services.name, COALESCE(service_time_entries.start_date, service_time_entries.work_date)
             """,
-            (contract_id, effective_start.isoformat(), period_end.isoformat()),
+            (contract_id, "submitted" if preview_submitted else "approved",
+             effective_start.isoformat(), period_end.isoformat()),
         ).fetchall()
         if include_travel_costs:
             travel_fees = connection.execute(
@@ -3183,6 +3262,7 @@ def service_billing_lines(
         grouped[service_id]["period_end"] = max(grouped[service_id]["period_end"], entry_end)
 
     lines = []
+    settings = app_settings()
     for item in grouped.values():
         amount_cents = cents_from_decimal(item["hours"] * Decimal(item["hourly_rate_cents"]))
         selection_key = f"service:{item['source_id']}:{period_start.isoformat()}:{period_end.isoformat()}"
@@ -3192,7 +3272,7 @@ def service_billing_lines(
             "datev_account": item["datev_account"],
             "selection_key": selection_key,
             "description": item["description"],
-            "quantity_text": work_quantity_text(item["hours"]),
+            "quantity_text": work_quantity_text(item["hours"], settings),
             "amount_cents": amount_cents,
             "period_start": item["period_start"],
             "period_end": item["period_end"],
@@ -3200,7 +3280,6 @@ def service_billing_lines(
         }
         lines.append(service_line)
 
-        settings = app_settings()
         travel_days = (item["hours"] / settings["workday_hours"]).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         if travel_days <= 0:
             continue
@@ -3487,7 +3566,7 @@ def invoice_amounts_from_line_discounts(
     discount_cents: int,
 ) -> dict[str, Any]:
     subtotal = max(0, int(subtotal_cents or 0))
-    discount = max(0, min(subtotal, int(discount_cents or 0)))
+    discount = min(subtotal, int(discount_cents or 0))
     total_cents = subtotal - discount
     return {
         "subtotal_cents": subtotal,
@@ -3660,104 +3739,180 @@ def release_draft_invoice_links(connection, invoice_id: int, timestamp: str) -> 
     connection.execute("DELETE FROM invoice_line_items WHERE invoice_id = ?", (invoice_id,))
 
 
-def dashboard_data(user: dict[str, Any] | None = None) -> dict[str, Any]:
+def expiring_window(days: int) -> tuple[str, str]:
+    today = date.today()
+    return today.isoformat(), (today + timedelta(days=days)).isoformat()
+
+
+def time_entry_rows(status: str = "") -> list[dict[str, Any]]:
+    conditions = ""
+    params = ()
+    if status:
+        conditions = """
+            WHERE service_time_entries.status = ?
+              AND service_time_entries.invoice_id IS NULL
+              AND NOT EXISTS (
+                  SELECT 1 FROM invoice_time_entries WHERE time_entry_id = service_time_entries.id
+              )
+        """
+        if status == "approved":
+            conditions += " AND service_time_entries.service_id IS NOT NULL"
+        params = (status,)
     with database.connect() as connection:
-        metrics = {
-            "company_count": connection.execute("SELECT COUNT(*) FROM companies").fetchone()[0],
-            "active_contract_count": connection.execute(
-                "SELECT COUNT(*) FROM contracts WHERE status = 'active'"
-            ).fetchone()[0],
-            "active_license_count": connection.execute(
-                "SELECT COUNT(*) FROM licenses WHERE status = 'active'"
-            ).fetchone()[0],
-            "draft_invoice_count": connection.execute(
-                "SELECT COUNT(*) FROM invoices WHERE status = 'draft'"
-            ).fetchone()[0],
-            "approved_unbilled_hours": connection.execute(
-                """
-                SELECT COALESCE(SUM(hours), 0)
-                FROM service_time_entries
-                WHERE status = 'approved'
-                  AND invoice_id IS NULL
-                  AND service_id IS NOT NULL
-                """
-            ).fetchone()[0],
-            "draft_total_cents": connection.execute(
-                "SELECT COALESCE(SUM(total_cents), 0) FROM invoices WHERE status = 'draft'"
-            ).fetchone()[0],
-        }
-        contracts = connection.execute(
-            """
-            SELECT contracts.*, companies.name AS company_name
-            FROM contracts
-            JOIN companies ON companies.id = contracts.company_id
-            ORDER BY contracts.updated_at DESC
-            LIMIT 6
-            """
-        ).fetchall()
-        invoices = connection.execute(
-            """
-            SELECT invoices.*, companies.name AS company_name, contracts.contract_number
-            FROM invoices
-            JOIN companies ON companies.id = invoices.company_id
-            JOIN contracts ON contracts.id = invoices.contract_id
-            WHERE invoices.status = 'draft'
-            ORDER BY invoices.created_at DESC
-            LIMIT 6
-            """
-        ).fetchall()
         entries = connection.execute(
-            """
+            f"""
             SELECT service_time_entries.*,
                    COALESCE(services.name, flat_fees.name) AS service_name,
                    CASE
                        WHEN service_time_entries.flat_fee_id IS NULL THEN 'Dienstleistung'
                        ELSE 'Pauschale'
                    END AS work_item_type,
-                   contracts.contract_number, companies.name AS company_name,
-                   COALESCE(NULLIF(service_time_entries.booking_name, ''), users.full_name, '-') AS user_name
+                   contracts.contract_number, contracts.title AS contract_title,
+                   companies.name AS company_name,
+                   COALESCE(NULLIF(service_time_entries.booking_name, ''), users.full_name, '-') AS user_name,
+                   EXISTS (
+                       SELECT 1
+                       FROM invoice_time_entries
+                       WHERE invoice_time_entries.time_entry_id = service_time_entries.id
+                   ) AS has_invoice_link
             FROM service_time_entries
             LEFT JOIN services ON services.id = service_time_entries.service_id
             LEFT JOIN flat_fees ON flat_fees.id = service_time_entries.flat_fee_id
             JOIN contracts ON contracts.id = service_time_entries.contract_id
             JOIN companies ON companies.id = contracts.company_id
             LEFT JOIN users ON users.id = service_time_entries.user_id
-            ORDER BY COALESCE(service_time_entries.start_date, service_time_entries.work_date) DESC
-            LIMIT 6
-            """
+            {conditions}
+            ORDER BY COALESCE(service_time_entries.start_date, service_time_entries.work_date) DESC,
+                     service_time_entries.id DESC
+            """,
+            params,
         ).fetchall()
+    return [dict(row) for row in entries]
 
-    if has_permission(user, "billing.create"):
-        billing_start = default_billing_start()
-        billing_end = date.today()
-        billable_groups = grouped_billing_lines(
-            contract_options(),
-            billing_start,
-            billing_end,
-            True,
-            True,
-        )
-        metrics.update(
-            {
-                "billable_total_cents": sum(group["total_cents"] for group in billable_groups),
-                "billable_contract_count": len(billable_groups),
-                "billable_line_count": sum(len(group["lines"]) for group in billable_groups),
-            }
-        )
-    else:
-        metrics.update(
-            {
-                "billable_total_cents": 0,
-                "billable_contract_count": 0,
-                "billable_line_count": 0,
-            }
-        )
+
+def approval_preview(
+    contract: dict[str, Any], entries: list[dict[str, Any]], current_lines: list[dict[str, Any]],
+    start: date, today: date,
+) -> int:
+    # Reprice whole services, not individual hours: travel days and rounding depend on the group.
+    starts = [parse_iso_date(row["start_date"] or row["work_date"]) for row in entries if row["service_id"]]
+    if not starts:
+        return 0
+    preview = service_billing_lines(contract, min(start, *starts), today, preview_submitted=True)
+    eligible = {entry_id for line in preview for entry_id in line["time_entry_ids"]}
+    for entry in entries:
+        entry["billable_on_approval"] = entry["id"] in eligible
+    current = sum(line["amount_cents"] for line in current_lines
+                  if line["item_type"] == "service" or line.get("depends_on_selection_key"))
+    return sum(line["amount_cents"] for line in preview) - current
+
+
+def dashboard_data(
+    user: dict[str, Any] | None = None, contract_id: int = 0, step: str = "",
+) -> dict[str, Any]:
+    can_review = has_permission(user, "time.approve")
+    can_bill = has_permission(user, "billing.create")
+    days = app_settings()["contract_end_notification_days"]
+    metrics = {"expiration_days": days}
+    with database.connect() as connection:
+        metrics["expiring_count"] = connection.execute(
+            "SELECT COUNT(*) FROM contracts WHERE status = 'active' AND end_date BETWEEN ? AND ?",
+            expiring_window(days),
+        ).fetchone()[0]
+        drafts = []
+        if can_bill:
+            drafts = [dict(row) for row in connection.execute(
+                """
+                SELECT invoices.*, companies.name AS company_name, contracts.contract_number
+                FROM invoices
+                JOIN companies ON companies.id = invoices.company_id
+                JOIN contracts ON contracts.id = invoices.contract_id
+                WHERE invoices.status = 'draft'
+                ORDER BY invoices.created_at, invoices.id
+                """
+            ).fetchall() if not contract_id or row["contract_id"] == contract_id]
+    options = contract_options() if can_bill or can_review else []
+    pending = defaultdict(list)
+    if can_review:
+        for entry in time_entry_rows("submitted"):
+            if not contract_id or entry["contract_id"] == contract_id:
+                pending[entry["contract_id"]].append(entry)
+
+    today = date.today()
+    groups = []
+    billing_start = default_billing_start() if can_bill else today
+    if can_bill:
+        groups = grouped_billing_lines(options, billing_start, today, True, True)
+    nav_count = len(groups)
+    if contract_id:
+        groups = [g for g in groups if g["contract"]["id"] == contract_id]
+
+    # Never add different contract currencies together.
+    ready = defaultdict(int)
+    potential = defaultdict(int)
+    draft_totals = defaultdict(int)
+    ready_by_contract = {}
+    for group in groups:
+        contract = group["contract"]
+        ready_by_contract[contract["id"]] = group
+        ready[contract["currency"]] += group["total_cents"]
+        group["by_type"] = defaultdict(int)
+        for line in group["lines"]:
+            group["by_type"][line["item_type"]] += line["amount_cents"]
+
+    reviews = []
+    for contract in options:
+        entries = pending.get(contract["id"])
+        if not entries:
+            continue
+        extra = 0
+        if can_bill:
+            group = ready_by_contract.get(contract["id"])
+            extra = approval_preview(contract, entries, group["lines"] if group else [], billing_start, today)
+            if extra:
+                potential[contract["currency"]] += extra
+                if group:
+                    group["extra_cents"] = extra
+        reviews.append({
+            "contract": contract,
+            "entries": entries,
+            "extra_cents": extra,
+            "hours": sum(Decimal(str(row["hours"])) for row in entries),
+        })
+    for draft in drafts:
+        draft["can_finalize"] = is_superadmin(user) or not (draft["datev_invoice_number"] or draft["datev_invoice_date"])
+        if draft["can_finalize"]:
+            draft_totals[draft["currency"]] += draft["total_cents"]
+
+    metrics.update(
+        pending_count=sum(len(group["entries"]) for group in reviews),
+        pending_hours=sum(group["hours"] for group in reviews),
+        potential=potential,
+        ready=ready,
+        billable_line_count=sum(len(group["lines"]) for group in groups),
+        draft_invoice_count=sum(draft["can_finalize"] for draft in drafts),
+        draft_totals=draft_totals,
+    )
+    stages = {}
+    if can_review:
+        stages["freigaben"] = len(reviews)
+    if can_bill:
+        stages["abrechnung"] = len(groups)
+        stages["entwuerfe"] = metrics["draft_invoice_count"]
+    if step not in stages:
+        step = next((name for name, items in stages.items() if items), next(iter(stages), ""))
 
     return {
         "metrics": metrics,
-        "contracts": [dict(row) for row in contracts],
-        "invoices": [dict(row) for row in invoices],
-        "entries": [dict(row) for row in entries],
+        "billing_nav_count": nav_count,
+        "step": step,
+        "scope": contract_id,
+        "options": options,
+        "reviews": reviews,
+        "billable_groups": groups,
+        "period_start": billing_start.isoformat(),
+        "period_end": today.isoformat(),
+        "invoices": drafts,
         "notification_panel": notification_panel_data(user),
     }
 
@@ -3943,14 +4098,21 @@ def analytics_data(year: int) -> dict[str, Any]:
             """,
             (str(year),),
         ).fetchall()
+        # Fall back to the invoice total once for historical invoices without adjusted lines.
         discount_month_rows = connection.execute(
             f"""
-            SELECT CAST(substr({invoice_date_sql}, 6, 2) AS INTEGER) AS month,
-                   COALESCE(SUM(discount_cents), 0) AS discount_cents
-            FROM invoices
-            WHERE status = 'finalized'
-              AND substr({invoice_date_sql}, 1, 4) = ?
-            GROUP BY CAST(substr({invoice_date_sql}, 6, 2) AS INTEGER)
+            SELECT month,
+                   SUM(CASE WHEN change_cents < 0 THEN change_cents ELSE 0 END) AS discounts,
+                   SUM(CASE WHEN change_cents > 0 THEN change_cents ELSE 0 END) AS surcharges
+            FROM (
+                SELECT CAST(substr({invoice_date_sql}, 6, 2) AS INTEGER) AS month,
+                       -COALESCE(lines.discount_cents, invoices.discount_cents, 0) AS change_cents
+                FROM invoices
+                LEFT JOIN invoice_line_items AS lines
+                       ON lines.invoice_id = invoices.id AND lines.discount_cents <> 0
+                WHERE invoices.status = 'finalized' AND substr({invoice_date_sql}, 1, 4) = ?
+            ) AS adjustments
+            GROUP BY month
             """,
             (str(year),),
         ).fetchall()
@@ -4039,6 +4201,7 @@ def analytics_data(year: int) -> dict[str, Any]:
             "invoice_amount_cents": 0,
             "avg_invoice_cents": 0,
             "discount_cents": 0,
+            "surcharge_cents": 0,
         }
         for month in range(1, 13)
     ]
@@ -4053,7 +4216,9 @@ def analytics_data(year: int) -> dict[str, Any]:
             )
     for row in discount_month_rows:
         if row["month"]:
-            monthly[row["month"] - 1]["discount_cents"] = int(row["discount_cents"] or 0)
+            item = monthly[row["month"] - 1]
+            item["discount_cents"] = int(row["discounts"])
+            item["surcharge_cents"] = int(row["surcharges"])
 
     revenue_mix = {"license": 0, "service": 0, "variable_cost": 0, "flat_fee": 0}
     for row in line_rows:
@@ -4195,8 +4360,10 @@ def analytics_data(year: int) -> dict[str, Any]:
             "count": [int(item["invoice_count"] or 0) for item in monthly],
             "averageAmount": [int(item["avg_invoice_cents"] or 0) for item in monthly],
         },
-        "discounts": {
-            "values": [int(item["discount_cents"] or 0) for item in monthly],
+        "adjustments": {
+            "discounts": [item["discount_cents"] for item in monthly],
+            "surcharges": [item["surcharge_cents"] for item in monthly],
+            "balance": [item["discount_cents"] + item["surcharge_cents"] for item in monthly],
         },
         "bookedHours": {
             "hours": booked_hours_by_month,
@@ -4339,8 +4506,13 @@ def health():
 
 
 @app.get("/")
-def dashboard(request: Request, user: dict[str, Any] = Depends(require_user)):
-    return render(request, "dashboard.html", dashboard_data(user))
+def dashboard(
+    request: Request, contract_id: int = 0, step: str = "",
+    user: dict[str, Any] = Depends(require_user),
+):
+    if not any(has_permission(user, key) for key in ("contracts.view", "time.approve", "billing.create")):
+        return render(request, "dashboard.html")
+    return render(request, "dashboard.html", dashboard_data(user, contract_id, step))
 
 
 @app.post("/notifications/{notification_id}/acknowledge")
@@ -4455,14 +4627,14 @@ def create_company(
     }
     try:
         if status_value not in COMPANY_STATUSES:
-            raise ValueError("Bitte einen gueltigen Status auswaehlen.")
+            raise ValueError("Bitte einen gültigen Status auswählen.")
         cleaned_name = required_text(name, "Name")
         cleaned_contact_name = required_text(contact_name, "Ansprechpartner Name")
         cleaned_contact_email = required_text(contact_email, "Ansprechpartner E-Mail")
         cleaned_contact_phone = required_text(contact_phone, "Ansprechpartner Telefonnummer")
-        cleaned_billing_name = required_text(billing_recipient_name, "Rechnungsempfaenger Name")
-        cleaned_billing_email = required_text(billing_recipient_email, "Rechnungsempfaenger E-Mail")
-        cleaned_billing_phone = required_text(billing_recipient_phone, "Rechnungsempfaenger Telefonnummer")
+        cleaned_billing_name = required_text(billing_recipient_name, "Rechnungsempfänger Name")
+        cleaned_billing_email = required_text(billing_recipient_email, "Rechnungsempfänger E-Mail")
+        cleaned_billing_phone = required_text(billing_recipient_phone, "Rechnungsempfänger Telefonnummer")
         logo_original_filename, logo_stored_filename = save_company_logo(logo)
     except (ValueError, OSError) as exc:
         return render(
@@ -4584,14 +4756,14 @@ def update_company(
     }
     try:
         if status_value not in COMPANY_STATUSES:
-            raise ValueError("Bitte einen gueltigen Status auswaehlen.")
+            raise ValueError("Bitte einen gültigen Status auswählen.")
         cleaned_name = required_text(name, "Name")
         cleaned_contact_name = required_text(contact_name, "Ansprechpartner Name")
         cleaned_contact_email = required_text(contact_email, "Ansprechpartner E-Mail")
         cleaned_contact_phone = required_text(contact_phone, "Ansprechpartner Telefonnummer")
-        cleaned_billing_name = required_text(billing_recipient_name, "Rechnungsempfaenger Name")
-        cleaned_billing_email = required_text(billing_recipient_email, "Rechnungsempfaenger E-Mail")
-        cleaned_billing_phone = required_text(billing_recipient_phone, "Rechnungsempfaenger Telefonnummer")
+        cleaned_billing_name = required_text(billing_recipient_name, "Rechnungsempfänger Name")
+        cleaned_billing_email = required_text(billing_recipient_email, "Rechnungsempfänger E-Mail")
+        cleaned_billing_phone = required_text(billing_recipient_phone, "Rechnungsempfänger Telefonnummer")
         new_logo_original_filename, new_logo_stored_filename = save_company_logo(logo)
     except (ValueError, OSError) as exc:
         return render(
@@ -4696,7 +4868,7 @@ def delete_company(
         if dependency_count:
             raise HTTPException(
                 status_code=400,
-                detail="Unternehmen mit abhaengigen Vertraegen oder Rechnungen koennen nicht geloescht werden.",
+                detail="Unternehmen mit abhängigen Verträgen oder Rechnungen können nicht gelöscht werden.",
             )
         connection.execute(
             "DELETE FROM characteristic_values WHERE target_type = 'company' AND target_id = ?",
@@ -4917,7 +5089,9 @@ def set_company_characteristic(
 
 
 @app.get("/contracts")
-def contracts_index(request: Request, _: dict[str, Any] = Depends(require_permission("contracts.view"))):
+def contracts_index(
+    request: Request, expiring: bool = False, _: dict[str, Any] = Depends(require_permission("contracts.view"))
+):
     settings = app_settings()
     with database.connect() as connection:
         contracts = connection.execute(
@@ -4937,6 +5111,12 @@ def contracts_index(request: Request, _: dict[str, Any] = Depends(require_permis
         ).fetchall()
         service_volumes = contracted_service_summaries(connection)
     contract_items = [dict(row) for row in contracts]
+    if expiring:
+        start, end = expiring_window(settings["contract_end_notification_days"])
+        contract_items = sorted(
+            (row for row in contract_items if row["status"] == "active" and start <= (row["end_date"] or "") <= end),
+            key=lambda row: row["end_date"],
+        )
     for contract in contract_items:
         contract.update(
             service_volumes.get(
@@ -4959,7 +5139,7 @@ def contracts_index(request: Request, _: dict[str, Any] = Depends(require_permis
             contract["free_service_cents"],
             contract["contracted_service_cents"],
         )
-    return render(request, "contracts.html", {"contracts": contract_items})
+    return render(request, "contracts.html", {"contracts": contract_items, "expiring": expiring})
 
 
 @app.get("/licenses")
@@ -5067,7 +5247,7 @@ def new_global_license_form(
             "contracts": contracts,
             "license": {
                 "company_name": "Stammdaten",
-                "contract_title": "Vertrag auswaehlen",
+                "contract_title": "Vertrag auswählen",
                 "contract_id": contract["id"],
                 "currency": contract["currency"],
                 "license_type_id": None,
@@ -5141,7 +5321,7 @@ def new_global_service_form(
             "contracts": contracts,
             "service": {
                 "company_name": "Stammdaten",
-                "contract_title": "Vertrag auswaehlen",
+                "contract_title": "Vertrag auswählen",
                 "contract_id": contract["id"],
                 "currency": contract["currency"],
                 "service_type_id": None,
@@ -5203,7 +5383,7 @@ def new_global_flat_fee_form(
             "contracts": contracts,
             "item": {
                 "company_name": "Stammdaten",
-                "contract_title": "Vertrag auswaehlen",
+                "contract_title": "Vertrag auswählen",
                 "contract_id": contract["id"],
                 "currency": contract["currency"],
                 "flat_fee_type_id": None,
@@ -5349,7 +5529,7 @@ def create_contract(
             raise ValueError("Unternehmen nicht gefunden.")
         apply_company_contact_defaults(form_values, company)
         if status_value not in CONTRACT_STATUSES:
-            raise ValueError("Bitte einen gueltigen Status auswaehlen.")
+            raise ValueError("Bitte einen gültigen Status auswählen.")
         license_billing_frequency = validate_billing_frequency(license_billing_frequency, "quarterly")
         service_billing_frequency = validate_billing_frequency(service_billing_frequency, "monthly")
         variable_billing_frequency = validate_billing_frequency(variable_billing_frequency, "monthly")
@@ -5363,9 +5543,9 @@ def create_contract(
         cleaned_contact_name = required_text(form_values.get("contact_name"), "Ansprechpartner Name")
         cleaned_contact_email = required_text(form_values.get("contact_email"), "Ansprechpartner E-Mail")
         cleaned_contact_phone = required_text(form_values.get("contact_phone"), "Ansprechpartner Telefonnummer")
-        cleaned_billing_name = required_text(form_values.get("billing_recipient_name"), "Rechnungsempfaenger Name")
-        cleaned_billing_email = required_text(form_values.get("billing_recipient_email"), "Rechnungsempfaenger E-Mail")
-        cleaned_billing_phone = required_text(form_values.get("billing_recipient_phone"), "Rechnungsempfaenger Telefonnummer")
+        cleaned_billing_name = required_text(form_values.get("billing_recipient_name"), "Rechnungsempfänger Name")
+        cleaned_billing_email = required_text(form_values.get("billing_recipient_email"), "Rechnungsempfänger E-Mail")
+        cleaned_billing_phone = required_text(form_values.get("billing_recipient_phone"), "Rechnungsempfänger Telefonnummer")
         service_hourly_rate_cents = parse_rate_to_hourly_cents(cleaned_service_rate)
         parsed_start = parse_iso_date(start_date)
         if parsed_start is None:
@@ -5532,7 +5712,7 @@ def update_contract(
             raise ValueError("Unternehmen nicht gefunden.")
         apply_company_contact_defaults(form_values, company)
         if status_value not in CONTRACT_STATUSES:
-            raise ValueError("Bitte einen gueltigen Status auswaehlen.")
+            raise ValueError("Bitte einen gültigen Status auswählen.")
         license_billing_frequency = validate_billing_frequency(license_billing_frequency, "quarterly")
         service_billing_frequency = validate_billing_frequency(service_billing_frequency, "monthly")
         variable_billing_frequency = validate_billing_frequency(variable_billing_frequency, "monthly")
@@ -5546,9 +5726,9 @@ def update_contract(
         cleaned_contact_name = required_text(form_values.get("contact_name"), "Ansprechpartner Name")
         cleaned_contact_email = required_text(form_values.get("contact_email"), "Ansprechpartner E-Mail")
         cleaned_contact_phone = required_text(form_values.get("contact_phone"), "Ansprechpartner Telefonnummer")
-        cleaned_billing_name = required_text(form_values.get("billing_recipient_name"), "Rechnungsempfaenger Name")
-        cleaned_billing_email = required_text(form_values.get("billing_recipient_email"), "Rechnungsempfaenger E-Mail")
-        cleaned_billing_phone = required_text(form_values.get("billing_recipient_phone"), "Rechnungsempfaenger Telefonnummer")
+        cleaned_billing_name = required_text(form_values.get("billing_recipient_name"), "Rechnungsempfänger Name")
+        cleaned_billing_email = required_text(form_values.get("billing_recipient_email"), "Rechnungsempfänger E-Mail")
+        cleaned_billing_phone = required_text(form_values.get("billing_recipient_phone"), "Rechnungsempfänger Telefonnummer")
         service_hourly_rate_cents = parse_rate_to_hourly_cents(cleaned_service_rate)
         parsed_start = parse_iso_date(start_date)
         if parsed_start is None:
@@ -5670,7 +5850,7 @@ def delete_contract(
         if dependency_count:
             raise HTTPException(
                 status_code=400,
-                detail="Vertraege mit abhaengigen Positionen, Stunden oder Rechnungen koennen nicht geloescht werden.",
+                detail="Verträge mit abhängigen Positionen, Stunden oder Rechnungen können nicht gelöscht werden.",
             )
         connection.execute(
             "DELETE FROM characteristic_values WHERE target_type = 'contract' AND target_id = ?",
@@ -5681,12 +5861,69 @@ def delete_contract(
     return redirect_to("/contracts")
 
 
+def contract_timeline(bundle: dict[str, Any], today: date, include_billing: bool) -> dict[str, Any]:
+    contract = bundle["contract"]
+    start = parse_iso_date(contract["start_date"]) or today
+    end = parse_iso_date(contract["end_date"])
+    duration = (end - start).days if end else 0
+    elapsed = (today - start).days
+    progress = percent(elapsed, duration) if duration > 0 else (100 if end and today >= end else 0)
+    events = []
+    remaining = (end - today).days if end else None
+    if contract["status"] == "active" and (end is None or end >= today):
+        horizon = min(add_months(today, 12), end or date.max)
+        if include_billing:
+            lead = timedelta(days=app_settings()["license_billable_lead_days"])
+            # Use the same reservations, lead time and bonus approvals as /billing.
+            due = defaultdict(set)
+            for builder in (license_billing_lines, variable_cost_billing_lines, flat_fee_billing_lines):
+                for line in builder(contract, start, horizon):
+                    when = line["period_start"]
+                    if line["item_type"] == "license":
+                        when -= lead
+                    if when <= horizon:
+                        due[max(today, when)].add(item_type_label(line["item_type"]))
+            for line in service_billing_lines(contract, start, today):
+                due[today].add(item_type_label(line["item_type"]))
+            for when, types in due.items():
+                events.append({
+                    "date": when, "kind": "billing",
+                    "title": "Jetzt abrechenbar" if when == today else "Abrechenbar ab",
+                    "description": ", ".join(sorted(types)),
+                })
+
+        for item in bundle["licenses"]:
+            if item["status"] != "active":
+                continue
+            anchor = parse_iso_date(item["start_date"]) or start
+            anniversary = add_months(anchor, 12 * (completed_license_years(anchor, today) + 1))
+            if anniversary > min(horizon, parse_iso_date(item["end_date"]) or date.max) or anniversary < start:
+                continue
+            if item["billing_strategy"] == "first_year_then_renewal":
+                if item["renewal_billing_frequency"] == "once" and anniversary > add_months(anchor, 12):
+                    continue
+            elif (item["billing_frequency"] or contract["license_billing_frequency"]) == "once":
+                continue
+            current = license_current_annual_amount_cents(item, contract, today)
+            increased = license_current_annual_amount_cents(item, contract, anniversary)
+            if increased <= current:
+                continue
+            events.append({
+                "date": anniversary, "kind": "price", "title": "Lizenzpreis steigt",
+                "description": f"{item['name']} · {money(increased, contract['currency'])} pro Lizenz/Jahr",
+            })
+    return {
+        "start": start, "end": end, "progress": progress, "remaining": remaining,
+        "events": sorted(events, key=lambda event: event["date"]),
+    }
+
+
 @app.get("/contracts/{contract_id}")
 def contract_detail(
     request: Request,
     contract_id: int,
     tab: str = Query("overview"),
-    _: dict[str, Any] = Depends(require_permission("contracts.view")),
+    user: dict[str, Any] = Depends(require_permission("contracts.view")),
 ):
     active_contract_tab = (
         tab
@@ -5695,6 +5932,8 @@ def contract_detail(
     )
     bundle = fetch_contract_bundle(contract_id)
     bundle["active_contract_tab"] = active_contract_tab
+    if active_contract_tab == "overview":
+        bundle["timeline"] = contract_timeline(bundle, date.today(), has_permission(user, "billing.create"))
     return render(request, "contract_detail.html", bundle)
 
 
@@ -5745,7 +5984,7 @@ def new_license_form(
         request,
         "license_form.html",
         {
-            "form_title": "Lizenz hinzufuegen",
+            "form_title": "Lizenz hinzufügen",
             "submit_label": "Lizenz speichern",
             "show_status": False,
             "license": {
@@ -5783,7 +6022,7 @@ def new_service_form(
         request,
         "service_form.html",
         {
-            "form_title": "Dienstleistung hinzufuegen",
+            "form_title": "Dienstleistung hinzufügen",
             "submit_label": "Dienstleistung speichern",
             "show_status": False,
             "service": {
@@ -5817,7 +6056,7 @@ def new_variable_cost_form(
         request,
         "variable_cost_form.html",
         {
-            "form_title": "Variablen Kostensatz hinzufuegen",
+            "form_title": "Variablen Kostensatz hinzufügen",
             "submit_label": "Kostensatz speichern",
             "show_status": False,
             "item": {
@@ -5854,7 +6093,7 @@ def new_flat_fee_form(
         request,
         "flat_fee_form.html",
         {
-            "form_title": "Pauschale hinzufuegen",
+            "form_title": "Pauschale hinzufügen",
             "submit_label": "Pauschale speichern",
             "show_status": False,
             "item": {
@@ -5912,11 +6151,13 @@ def edit_license_form(
             """,
             (license_row["license_type_id"],),
         ).fetchall()
+    previous_end = parse_iso_date(license_row["end_date"])
     return render(
         request,
         "license_form.html",
         {
             "license": dict(license_row),
+            "legacy_end": previous_end and previous_end.day != calendar.monthrange(previous_end.year, previous_end.month)[1],
             "license_types": [dict(row) for row in license_types],
             "form_action": f"/contracts/{contract_id}/licenses/{license_id}/update",
             "cancel_url": contract_section_path(contract_id, "licenses"),
@@ -6061,9 +6302,7 @@ def create_license(
         parsed_start = parse_iso_date(start_date)
         if parsed_start is None:
             raise ValueError("Startdatum fehlt.")
-        parsed_end = parse_iso_date(end_date)
-        if parsed_end and parsed_end < parsed_start:
-            raise ValueError("Enddatum darf nicht vor dem Startdatum liegen.")
+        parsed_end = parse_license_end(end_date, parsed_start)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     timestamp = now_iso()
@@ -6148,9 +6387,7 @@ def update_license(
         parsed_start = parse_iso_date(start_date)
         if parsed_start is None:
             raise ValueError("Startdatum fehlt.")
-        parsed_end = parse_iso_date(end_date)
-        if parsed_end and parsed_end < parsed_start:
-            raise ValueError("Enddatum darf nicht vor dem Startdatum liegen.")
+        parsed_end = parse_license_end(end_date, parsed_start)
         (
             item_billing_strategy,
             item_billing_frequency,
@@ -6809,7 +7046,7 @@ def update_flat_fee_approval(
         if existing is None:
             raise HTTPException(status_code=404, detail="Pauschale nicht gefunden.")
         if existing["fee_kind"] != "success_bonus":
-            raise HTTPException(status_code=400, detail="Nur Erfolgsboni koennen freigegeben werden.")
+            raise HTTPException(status_code=400, detail="Nur Erfolgsboni können freigegeben werden.")
 
         if selected_status == "approved":
             success_date_value = existing["success_date"] or today_iso()
@@ -6890,40 +7127,18 @@ def set_contract_characteristic(
 @app.get("/time-entries")
 def time_entries_index(
     request: Request,
+    entry_status: str = "",
     _: dict[str, Any] = Depends(require_permission("time.approve")),
 ):
-    with database.connect() as connection:
-        entries = connection.execute(
-            """
-            SELECT service_time_entries.*,
-                   COALESCE(services.name, flat_fees.name) AS service_name,
-                   CASE
-                       WHEN service_time_entries.flat_fee_id IS NULL THEN 'Dienstleistung'
-                       ELSE 'Pauschale'
-                   END AS work_item_type,
-                   contracts.contract_number, contracts.title AS contract_title,
-                   companies.name AS company_name,
-                   COALESCE(NULLIF(service_time_entries.booking_name, ''), users.full_name, '-') AS user_name,
-                   EXISTS (
-                       SELECT 1
-                       FROM invoice_time_entries
-                       WHERE invoice_time_entries.time_entry_id = service_time_entries.id
-                   ) AS has_invoice_link
-            FROM service_time_entries
-            LEFT JOIN services ON services.id = service_time_entries.service_id
-            LEFT JOIN flat_fees ON flat_fees.id = service_time_entries.flat_fee_id
-            JOIN contracts ON contracts.id = service_time_entries.contract_id
-            JOIN companies ON companies.id = contracts.company_id
-            LEFT JOIN users ON users.id = service_time_entries.user_id
-            ORDER BY COALESCE(service_time_entries.start_date, service_time_entries.work_date) DESC,
-                     service_time_entries.id DESC
-            """
-        ).fetchall()
+    if entry_status not in {"submitted", "approved"}:
+        entry_status = ""
+    entries = time_entry_rows(entry_status)
     return render(
         request,
         "time_entries.html",
         {
-            "entries": [dict(row) for row in entries],
+            "entry_status": entry_status,
+            "entries": entries,
             "contracts": contract_options(),
             "work_items": bookable_work_item_options(),
             "return_to": "/time-entries",
@@ -7029,7 +7244,7 @@ def create_time_entry(
         work_item_kind, work_item_id = parse_work_item_key(work_item_key)
         allowed_items = bookable_work_item_options()
         if not any(item["key"] == work_item_key and item["contract_id"] == contract_id for item in allowed_items):
-            raise ValueError("Bitte eine aktive Leistung des ausgewaehlten Vertrags auswaehlen.")
+            raise ValueError("Bitte eine aktive Leistung des ausgewählten Vertrags auswählen.")
     except ValueError as exc:
         return render(
             request,
@@ -7066,7 +7281,7 @@ def create_time_entry(
             if flat_fee["fee_kind"] == "travel_cost":
                 raise HTTPException(
                     status_code=400,
-                    detail="Reisekostenpauschalen koennen nicht manuell als Aufwand gebucht werden.",
+                    detail="Reisekostenpauschalen können nicht manuell als Aufwand gebucht werden.",
                 )
             flat_fee_id = work_item_id
         connection.execute(
@@ -7146,9 +7361,9 @@ def update_time_entry(
 
     try:
         if locked:
-            raise ValueError("Bereits Rechnungen zugeordnete Stundenbuchungen koennen nicht bearbeitet werden.")
+            raise ValueError("Bereits Rechnungen zugeordnete Stundenbuchungen können nicht bearbeitet werden.")
         if status_value not in TIME_ENTRY_EDIT_STATUSES:
-            raise ValueError("Bitte einen gueltigen Status auswaehlen.")
+            raise ValueError("Bitte einen gültigen Status auswählen.")
         parsed_start = parse_iso_date(start_date)
         parsed_end = parse_iso_date(end_date)
         if parsed_start is None or parsed_end is None:
@@ -7175,7 +7390,7 @@ def update_time_entry(
                 if flat_fee is None:
                     raise ValueError("Pauschale passt nicht zum Vertrag.")
                 if flat_fee["fee_kind"] == "travel_cost":
-                    raise ValueError("Reisekostenpauschalen koennen nicht manuell als Aufwand gebucht werden.")
+                    raise ValueError("Reisekostenpauschalen können nicht manuell als Aufwand gebucht werden.")
                 service_id = None
                 flat_fee_id = work_item_id
     except ValueError as exc:
@@ -7256,27 +7471,50 @@ def delete_time_entry(
         if entry["invoice_id"] or entry["has_invoice_link"]:
             raise HTTPException(
                 status_code=400,
-                detail="Bereits Rechnungen zugeordnete Stundenbuchungen koennen nicht geloescht werden.",
+                detail="Bereits Rechnungen zugeordnete Stundenbuchungen können nicht gelöscht werden.",
             )
         connection.execute("DELETE FROM service_time_entries WHERE id = ?", (entry_id,))
     return redirect_to("/time-entries")
 
 
+def approve_submitted_entries(entry_ids: list[int], contract_id: int) -> None:
+    ids = sorted(set(entry_ids))
+    if not ids:
+        raise HTTPException(status_code=400, detail="Bitte mindestens eine Buchung auswählen.")
+    placeholders = ", ".join("?" for _ in ids)
+    with database.connect() as connection:
+        connection.execute(
+            f"""
+            UPDATE service_time_entries
+            SET status = 'approved', updated_at = ?
+            WHERE id IN ({placeholders}) AND status = 'submitted' AND invoice_id IS NULL
+              AND (? = 0 OR contract_id = ?)
+              AND NOT EXISTS (SELECT 1 FROM invoice_time_entries WHERE time_entry_id = service_time_entries.id)
+            """,
+            (now_iso(), *ids, contract_id, contract_id),
+        )
+
+
+@app.post("/time-entries/approve-selected")
+def approve_selected_time_entries(
+    entry_ids: list[int] = Form(...),
+    contract_id: int = Form(0),
+    _: dict[str, Any] = Depends(require_permission("time.approve")),
+):
+    approve_submitted_entries(entry_ids, contract_id)
+    return redirect_to(f"/?contract_id={contract_id}" if contract_id else "/")
+
+
 @app.post("/time-entries/{entry_id}/approve")
 def approve_time_entry(
     entry_id: int,
+    from_dashboard: bool = Form(False),
+    contract_id: int = Form(0),
     _: dict[str, Any] = Depends(require_permission("time.approve")),
 ):
-    timestamp = now_iso()
-    with database.connect() as connection:
-        connection.execute(
-            """
-            UPDATE service_time_entries
-            SET status = 'approved', updated_at = ?
-            WHERE id = ? AND status = 'submitted'
-            """,
-            (timestamp, entry_id),
-        )
+    approve_submitted_entries([entry_id], contract_id)
+    if from_dashboard:
+        return redirect_to(f"/?contract_id={contract_id}" if contract_id else "/")
     return redirect_to("/time-entries")
 
 
@@ -7293,6 +7531,8 @@ def billing_index(
     _: dict[str, Any] = Depends(require_permission("billing.create")),
 ):
     contracts = contract_options()
+    if contract_id is not None:
+        contracts = [item for item in contracts if item["id"] == contract_id]
     start = parse_iso_date(period_start) if period_start else default_billing_start()
     end = parse_iso_date(period_end) if period_end else date.today()
     billing_groups: list[dict[str, Any]] = []
@@ -7309,6 +7549,8 @@ def billing_index(
         )
         if include_flat_fees:
             potential_bonus_groups = grouped_potential_success_bonuses(start, end)
+            if contract_id is not None:
+                potential_bonus_groups = [group for group in potential_bonus_groups if group["contract"]["id"] == contract_id]
 
     with database.connect() as connection:
         invoices = connection.execute(
@@ -7357,7 +7599,7 @@ def create_billing(
     start = parse_iso_date(period_start)
     end = parse_iso_date(period_end)
     if start is None or end is None or start > end:
-        raise HTTPException(status_code=400, detail="Bitte einen gueltigen Zeitraum angeben.")
+        raise HTTPException(status_code=400, detail="Bitte einen gültigen Zeitraum angeben.")
     try:
         invoice_id = create_billing_invoice(
             contract_id,
@@ -7451,6 +7693,9 @@ def invoice_detail_context(invoice_id: int) -> dict[str, Any]:
         if not line_subtotal:
             line_subtotal = int(line.get("amount_cents") or 0) + int(line.get("discount_cents") or 0)
         line["subtotal_cents"] = line_subtotal
+        value = (line.get("discount_value") or "").strip()
+        line["adjustment_kind"] = "surcharge" if value.startswith("-") or (line.get("discount_cents") or 0) < 0 else "discount"
+        line["adjustment_value"] = value.removeprefix("-")
         line["stored_description"] = line.get("description", "")
         line["description"] = append_description_detail(line.get("description", ""), line.get("source_description"))
         quantity_text = line.get("quantity_text") or ""
@@ -7508,7 +7753,7 @@ def edit_invoice_positions(
     if requires_superadmin and not is_superadmin(user):
         raise HTTPException(
             status_code=403,
-            detail="Finalisierte Rechnungspositionen koennen nur von SuperAdmins angepasst werden.",
+            detail="Finalisierte Rechnungspositionen können nur von SuperAdmins angepasst werden.",
         )
     return render(request, "invoice_positions_form.html", context)
 
@@ -7522,145 +7767,18 @@ def update_invoice_positions(
     line_descriptions: list[str] | None = Form(None),
     line_quantity_texts: list[str] | None = Form(None),
     line_subtotal_amounts: list[str] | None = Form(None),
+    line_discount_kinds: list[str] | None = Form(None),
     line_discount_units: list[str] | None = Form(None),
     line_discount_values: list[str] | None = Form(None),
+    line_comments: list[str] | None = Form(None),
     user: dict[str, Any] = Depends(require_permission("billing.create")),
 ):
-    timestamp = now_iso()
-    line_ids = line_item_ids or []
-
-    def posted(values: list[str] | None, index: int, default: str = "") -> str:
-        return values[index] if values is not None and index < len(values) else default
-
-    with database.connect() as connection:
-        invoice = connection.execute(
-            """
-            SELECT invoices.status AS invoice_status,
-                   invoices.datev_invoice_number,
-                   invoices.datev_invoice_date,
-                   contracts.vat_treatment AS contract_vat_treatment
-            FROM invoices
-            JOIN contracts ON contracts.id = invoices.contract_id
-            WHERE invoices.id = ?
-            """,
-            (invoice_id,),
-        ).fetchone()
-        if invoice is None:
-            raise HTTPException(status_code=404, detail="Rechnung nicht gefunden.")
-        requires_superadmin = (
-            invoice["invoice_status"] != "draft"
-            or bool(invoice["datev_invoice_number"] or invoice["datev_invoice_date"])
-        )
-        if requires_superadmin and not is_superadmin(user):
-            raise HTTPException(
-                status_code=403,
-                detail="Finalisierte Rechnungspositionen koennen nur von SuperAdmins angepasst werden.",
-            )
-
-        rows = connection.execute(
-            """
-            SELECT id
-            FROM invoice_line_items
-            WHERE invoice_id = ?
-            ORDER BY id
-            """,
-            (invoice_id,),
-        ).fetchall()
-        row_ids = [row["id"] for row in rows]
-        if not row_ids or set(line_ids) != set(row_ids) or len(line_ids) != len(row_ids):
-            context = invoice_detail_context(invoice_id)
-            context.update({"position_error": "Die Positionsdaten passen nicht zu dieser Rechnung."})
-            return render(request, "invoice_positions_form.html", context, status_code=400)
-
-        try:
-            for index, line_id in enumerate(line_ids):
-                datev_account = posted(line_datev_accounts, index).strip()
-                description = sanitize_rich_text(posted(line_descriptions, index))
-                quantity_text = required_text(posted(line_quantity_texts, index), "Menge")
-                subtotal_cents = parse_amount_to_cents(posted(line_subtotal_amounts, index))
-                if subtotal_cents <= 0:
-                    raise ValueError("Die Zwischensumme einer Position muss groesser als 0 sein.")
-                discount = normalize_line_discount(
-                    subtotal_cents,
-                    posted(line_discount_units, index, "absolute"),
-                    posted(line_discount_values, index),
-                )
-                amount_cents = max(0, subtotal_cents - discount["discount_cents"])
-                connection.execute(
-                    """
-                    UPDATE invoice_line_items
-                    SET datev_account = ?,
-                        description = ?,
-                        quantity_text = ?,
-                        subtotal_cents = ?,
-                        discount_type = ?,
-                        discount_value = ?,
-                        discount_cents = ?,
-                        amount_cents = ?
-                    WHERE id = ? AND invoice_id = ?
-                    """,
-                    (
-                        datev_account,
-                        description,
-                        quantity_text,
-                        subtotal_cents,
-                        discount["discount_type"],
-                        discount["discount_value"],
-                        discount["discount_cents"],
-                        amount_cents,
-                        line_id,
-                        invoice_id,
-                    ),
-                )
-        except ValueError as exc:
-            context = invoice_detail_context(invoice_id)
-            context.update({"position_error": str(exc)})
-            return render(request, "invoice_positions_form.html", context, status_code=400)
-
-        totals = connection.execute(
-            """
-            SELECT COALESCE(SUM(subtotal_cents), 0) AS subtotal_cents,
-                   COALESCE(SUM(discount_cents), 0) AS discount_cents
-            FROM invoice_line_items
-            WHERE invoice_id = ?
-            """,
-            (invoice_id,),
-        ).fetchone()
-        amounts = invoice_amounts_from_line_discounts(
-            {"vat_treatment": invoice["contract_vat_treatment"]},
-            totals["subtotal_cents"],
-            totals["discount_cents"],
-        )
-        connection.execute(
-            """
-            UPDATE invoices
-            SET subtotal_cents = ?,
-                discount_type = ?,
-                discount_value = ?,
-                discount_cents = ?,
-                total_cents = ?,
-                vat_treatment = ?,
-                vat_rate_percent = ?,
-                vat_cents = ?,
-                gross_total_cents = ?,
-                updated_at = ?
-            WHERE id = ?
-            """,
-            (
-                amounts["subtotal_cents"],
-                amounts["discount_type"],
-                amounts["discount_value"],
-                amounts["discount_cents"],
-                amounts["total_cents"],
-                amounts["vat_treatment"],
-                amounts["vat_rate_percent"],
-                amounts["vat_cents"],
-                amounts["gross_total_cents"],
-                timestamp,
-                invoice_id,
-            ),
-        )
-    return redirect_to(f"/invoices/{invoice_id}")
+    return save_invoice_lines(
+        request, invoice_id, user, line_item_ids, line_discount_units, line_discount_values, line_comments,
+        kinds=line_discount_kinds,
+        edit_positions=True, accounts=line_datev_accounts, descriptions=line_descriptions,
+        quantities=line_quantity_texts, subtotals=line_subtotal_amounts,
+    )
 
 
 @app.post("/invoices/{invoice_id}/line-discounts")
@@ -7668,128 +7786,173 @@ def update_invoice_line_discounts(
     request: Request,
     invoice_id: int,
     line_item_ids: list[int] | None = Form(None),
+    line_discount_kinds: list[str] | None = Form(None),
     line_discount_units: list[str] | None = Form(None),
     line_discount_values: list[str] | None = Form(None),
+    line_comments: list[str] | None = Form(None),
     user: dict[str, Any] = Depends(require_permission("billing.create")),
 ):
-    timestamp = now_iso()
-    with database.connect() as connection:
-        invoice = connection.execute(
-            """
-            SELECT invoices.status AS invoice_status,
-                   invoices.datev_invoice_number,
-                   invoices.datev_invoice_date,
-                   contracts.vat_treatment AS contract_vat_treatment
-            FROM invoices
-            JOIN contracts ON contracts.id = invoices.contract_id
-            WHERE invoices.id = ?
-            """,
-            (invoice_id,),
-        ).fetchone()
-        if invoice is None:
-            raise HTTPException(status_code=404, detail="Rechnung nicht gefunden.")
-        requires_superadmin = (
-            invoice["invoice_status"] != "draft"
-            or bool(invoice["datev_invoice_number"] or invoice["datev_invoice_date"])
-        )
-        if requires_superadmin and not is_superadmin(user):
-            raise HTTPException(
-                status_code=403,
-                detail="Finalisierte Rechnungen koennen nur von SuperAdmins angepasst werden.",
-            )
+    return save_invoice_lines(
+        request, invoice_id, user, line_item_ids, line_discount_units, line_discount_values, line_comments,
+        kinds=line_discount_kinds,
+    )
 
-        line_ids = line_item_ids or []
-        rows = connection.execute(
-            """
-            SELECT id, subtotal_cents, discount_cents, amount_cents
-            FROM invoice_line_items
-            WHERE invoice_id = ?
-            ORDER BY id
-            """,
-            (invoice_id,),
-        ).fetchall()
-        rows_by_id = {row["id"]: row for row in rows}
-        if set(line_ids) != set(rows_by_id):
-            raise HTTPException(status_code=400, detail="Rabattdaten passen nicht zu den Rechnungspositionen.")
 
-        try:
+def save_invoice_lines(
+    request: Request,
+    invoice_id: int,
+    user: dict[str, Any],
+    line_item_ids: list[int] | None,
+    units: list[str] | None,
+    values: list[str] | None,
+    comments: list[str] | None,
+    *,
+    kinds: list[str] | None = None,
+    edit_positions: bool = False,
+    finalize_form: dict[str, str] | None = None,
+    accounts: list[str] | None = None,
+    descriptions: list[str] | None = None,
+    quantities: list[str] | None = None,
+    subtotals: list[str] | None = None,
+):
+    line_ids = line_item_ids or []
+    try:
+        with database.connect() as connection:
+            invoice = connection.execute(
+                """
+                SELECT invoices.status AS invoice_status, invoices.datev_invoice_number,
+                       invoices.datev_invoice_date, contracts.vat_treatment AS contract_vat_treatment
+                FROM invoices
+                JOIN contracts ON contracts.id = invoices.contract_id
+                WHERE invoices.id = ?
+                """ + (" FOR UPDATE OF invoices" if database.IS_POSTGRES else ""),
+                (invoice_id,),
+            ).fetchone()
+            if invoice is None:
+                raise HTTPException(status_code=404, detail="Rechnung nicht gefunden.")
+            if finalize_form is not None and invoice["invoice_status"] != "draft":
+                return redirect_to(f"/invoices/{invoice_id}")
+            if (invoice["invoice_status"] != "draft" or invoice["datev_invoice_number"]
+                    or invoice["datev_invoice_date"]) and not is_superadmin(user):
+                raise HTTPException(status_code=403, detail="Nur SuperAdmins können diese Rechnung bearbeiten.")
+
+            # Keep supporting clients that finalize an already saved draft without posting lines.
+            if finalize_form is not None and not line_ids:
+                finalize_draft(connection, invoice_id, finalize_form)
+                return redirect_to(f"/invoices/{invoice_id}")
+
+            rows = connection.execute(
+                "SELECT * FROM invoice_line_items WHERE invoice_id = ?", (invoice_id,)
+            ).fetchall()
+            by_id = {row["id"]: row for row in rows}
+            if not rows or len(line_ids) != len(rows) or set(line_ids) != set(by_id):
+                raise HTTPException(status_code=400, detail="Positionen passen nicht zu dieser Rechnung.")
+            fields = (kinds, units, values, comments, accounts, descriptions, quantities, subtotals)
+            if any(field is not None and len(field) != len(rows) for field in fields):
+                raise ValueError("Unvollständige Positionsdaten. Bitte alle Positionen prüfen.")
+
+            if kinds is not None and (values is None or units is None):
+                raise ValueError("Bitte Wert und Einheit für die Anpassung übermitteln.")
+
+            updates = []
+            subtotal = discount_sum = 0
             for index, line_id in enumerate(line_ids):
-                row = rows_by_id[line_id]
-                line_subtotal = int(row["subtotal_cents"] or 0)
-                if not line_subtotal:
-                    line_subtotal = int(row["amount_cents"] or 0) + int(row["discount_cents"] or 0)
-                unit = (line_discount_units or [])[index] if index < len(line_discount_units or []) else "absolute"
-                value = (line_discount_values or [])[index] if index < len(line_discount_values or []) else ""
-                line_discount = normalize_line_discount(line_subtotal, unit, value)
-                line_amount = max(0, line_subtotal - line_discount["discount_cents"])
-                connection.execute(
-                    """
-                    UPDATE invoice_line_items
-                    SET subtotal_cents = ?,
-                        discount_type = ?,
-                        discount_value = ?,
-                        discount_cents = ?,
-                        amount_cents = ?
-                    WHERE id = ? AND invoice_id = ?
-                    """,
-                    (
-                        line_subtotal,
-                        line_discount["discount_type"],
-                        line_discount["discount_value"],
-                        line_discount["discount_cents"],
-                        line_amount,
-                        line_id,
-                        invoice_id,
-                    ),
+                row = by_id[line_id]
+                amount = row["subtotal_cents"] or row["amount_cents"] + (row["discount_cents"] or 0)
+                if edit_positions:
+                    amount = parse_amount_to_cents(subtotals[index] if subtotals else "")
+                    if amount > 2_147_483_647:
+                        raise ValueError("Die Zwischensumme ist zu hoch.")
+                    if amount <= 0:
+                        raise ValueError("Die Zwischensumme einer Position muss größer als 0 sein.")
+                comment = comments[index].strip() if comments is not None else row["comment"]
+                if comment and (len(comment) > 4000 or "\x00" in comment):
+                    raise ValueError("Bitte einen gültigen Kommentar mit maximal 4000 Zeichen eingeben.")
+                discount = normalize_line_discount(
+                    amount, units[index] if units else ("percent" if row["discount_type"] == "percent" else "absolute"),
+                    values[index] if values else row["discount_value"],
+                    kinds[index] if kinds is not None else None,
                 )
-        except ValueError as exc:
-            context = invoice_detail_context(invoice_id)
-            context.update({"discount_error": str(exc)})
-            return render(request, "invoice_detail.html", context, status_code=400)
+                subtotal += amount
+                discount_sum += discount["discount_cents"]
+                updates.append((
+                    accounts[index].strip() if accounts else row["datev_account"],
+                    sanitize_rich_text(descriptions[index]) if descriptions else row["description"],
+                    required_text(quantities[index], "Menge") if quantities else row["quantity_text"],
+                    comment or None, amount, discount["discount_type"], discount["discount_value"],
+                    discount["discount_cents"], amount - discount["discount_cents"], line_id, invoice_id,
+                ))
 
-        totals = connection.execute(
-            """
-            SELECT COALESCE(SUM(subtotal_cents), 0) AS subtotal_cents,
-                   COALESCE(SUM(discount_cents), 0) AS discount_cents
-            FROM invoice_line_items
-            WHERE invoice_id = ?
-            """,
-            (invoice_id,),
-        ).fetchone()
-        amounts = invoice_amounts_from_line_discounts(
-            {"vat_treatment": invoice["contract_vat_treatment"]},
-            totals["subtotal_cents"],
-            totals["discount_cents"],
-        )
-        connection.execute(
-            """
-            UPDATE invoices
-            SET subtotal_cents = ?,
-                discount_type = ?,
-                discount_value = ?,
-                discount_cents = ?,
-                total_cents = ?,
-                vat_treatment = ?,
-                vat_rate_percent = ?,
-                vat_cents = ?,
-                gross_total_cents = ?,
-                updated_at = ?
-            WHERE id = ?
-            """,
-            (
-                amounts["subtotal_cents"],
-                amounts["discount_type"],
-                amounts["discount_value"],
-                amounts["discount_cents"],
-                amounts["total_cents"],
-                amounts["vat_treatment"],
-                amounts["vat_rate_percent"],
-                amounts["vat_cents"],
-                amounts["gross_total_cents"],
-                timestamp,
-                invoice_id,
-            ),
-        )
+            amounts = invoice_amounts_from_line_discounts(
+                {"vat_treatment": invoice["contract_vat_treatment"]}, subtotal, discount_sum
+            )
+            if max(subtotal, amounts["gross_total_cents"]) > 2_147_483_647:
+                raise ValueError("Der Rechnungsbetrag ist zu hoch.")
+            connection.executemany(
+                """
+                UPDATE invoice_line_items
+                SET datev_account = ?, description = ?, quantity_text = ?, comment = ?,
+                    subtotal_cents = ?, discount_type = ?, discount_value = ?, discount_cents = ?, amount_cents = ?
+                WHERE id = ? AND invoice_id = ?
+                """,
+                updates,
+            )
+            connection.execute(
+                """
+                UPDATE invoices
+                SET subtotal_cents = ?,
+                    discount_type = ?,
+                    discount_value = ?,
+                    discount_cents = ?,
+                    total_cents = ?,
+                    vat_treatment = ?,
+                    vat_rate_percent = ?,
+                    vat_cents = ?,
+                    gross_total_cents = ?,
+                    updated_at = ?
+                WHERE id = ?
+                """,
+                (
+                    amounts["subtotal_cents"],
+                    amounts["discount_type"],
+                    amounts["discount_value"],
+                    amounts["discount_cents"],
+                    amounts["total_cents"],
+                    amounts["vat_treatment"],
+                    amounts["vat_rate_percent"],
+                    amounts["vat_cents"],
+                    amounts["gross_total_cents"],
+                    now_iso(),
+                    invoice_id,
+                ),
+            )
+            if finalize_form is not None:
+                finalize_draft(connection, invoice_id, finalize_form)
+    except ValueError as exc:
+        context = invoice_detail_context(invoice_id)
+        error_key = "position_error" if edit_positions else "discount_error"
+        if finalize_form is not None:
+            context["form"] = finalize_form
+            error_key = "finalize_error"
+        context[error_key] = str(exc)
+        indices = {line_id: i for i, line_id in enumerate(line_ids)}
+        for line in context["lines"]:
+            if line["id"] not in indices:
+                continue
+            index = indices[line["id"]]
+            if values is not None and index < len(values):
+                entered = values[index].strip()
+                if kinds is None:
+                    line["adjustment_kind"] = "surcharge" if entered.startswith("-") else "discount"
+                    entered = entered.removeprefix("-")
+                line["adjustment_value"] = entered
+            for key, field in (("comment", comments), ("adjustment_kind", kinds), ("discount_type", units),
+                               ("stored_description", descriptions), ("quantity_text", quantities),
+                               ("datev_account", accounts), ("submitted_subtotal", subtotals)):
+                if field and index < len(field):
+                    line[key] = sanitize_rich_text(field[index]) if key == "stored_description" else field[index]
+        template = "invoice_positions_form.html" if edit_positions else "invoice_detail.html"
+        return render(request, template, context, status_code=400)
     return redirect_to(f"/invoices/{invoice_id}")
 
 
@@ -7816,13 +7979,13 @@ def update_invoice(
         parsed_period_start = parse_iso_date(period_start)
         parsed_period_end = parse_iso_date(period_end)
         if parsed_period_start is None or parsed_period_end is None:
-            raise ValueError("Bitte einen gueltigen Abrechnungszeitraum eingeben.")
+            raise ValueError("Bitte einen gültigen Abrechnungszeitraum eingeben.")
         if parsed_period_end < parsed_period_start:
             raise ValueError("Das Ende des Abrechnungszeitraums darf nicht vor dem Start liegen.")
         cleaned_datev_invoice_number = datev_invoice_number.strip()
         parsed_datev_invoice_date = parse_iso_date(datev_invoice_date) if datev_invoice_date.strip() else None
         if datev_invoice_date.strip() and parsed_datev_invoice_date is None:
-            raise ValueError("Bitte ein gueltiges DATEV-Rechnungsdatum eingeben.")
+            raise ValueError("Bitte ein gültiges DATEV-Rechnungsdatum eingeben.")
     except ValueError as exc:
         context = invoice_detail_context(invoice_id)
         context.update({"edit_error": str(exc), "form": form_values})
@@ -7959,7 +8122,7 @@ def upload_invoice_document(
     try:
         original_filename, stored_filename = save_invoice_document(document)
         if not stored_filename:
-            raise ValueError("Bitte ein Rechnungsdokument auswaehlen.")
+            raise ValueError("Bitte ein Rechnungsdokument auswählen.")
     except (ValueError, OSError) as exc:
         context = invoice_detail_context(invoice_id)
         context.update({"document_error": str(exc)})
@@ -7993,11 +8156,11 @@ def delete_invoice(
         if invoice is None:
             raise HTTPException(status_code=404, detail="Rechnung nicht gefunden.")
         if invoice["status"] != "draft":
-            raise HTTPException(status_code=400, detail="Nur Rechnungsentwuerfe koennen geloescht werden.")
+            raise HTTPException(status_code=400, detail="Nur Rechnungsentwürfe können gelöscht werden.")
         if (invoice["datev_invoice_number"] or invoice["datev_invoice_date"]) and not is_superadmin(user):
             raise HTTPException(
                 status_code=403,
-                detail="Wieder geoeffnete DATEV-Rechnungen koennen nur von SuperAdmins geloescht werden.",
+                detail="Wieder geöffnete DATEV-Rechnungen können nur von SuperAdmins gelöscht werden.",
             )
         release_draft_invoice_links(connection, invoice_id, timestamp)
         connection.execute("DELETE FROM invoices WHERE id = ?", (invoice_id,))
@@ -8082,7 +8245,7 @@ def update_settings(
         lead_days = max(0, int(license_billable_lead_days))
         contract_end_days = max(0, int(contract_end_notification_days))
         if billing_rate_unit not in {"hour", "day"}:
-            raise ValueError("Bitte Stunden- oder Tagesansicht auswaehlen.")
+            raise ValueError("Bitte Stunden- oder Tagesansicht auswählen.")
         parsed_workday_hours = parse_optional_positive_decimal(workday_hours, Decimal("8"))
         if parsed_workday_hours is None:
             parsed_workday_hours = Decimal("8")
@@ -8161,7 +8324,7 @@ CATALOG_TYPE_META = {
 def validate_catalog_kind(value: str | None) -> str:
     kind = (value or "").strip()
     if kind not in CATALOG_TYPE_META:
-        raise ValueError("Bitte eine gueltige Katalogart auswaehlen.")
+        raise ValueError("Bitte eine gültige Katalogart auswählen.")
     return kind
 
 
@@ -8378,7 +8541,7 @@ def create_catalog_type(
     try:
         cleaned_kind = catalog_kind.strip()
         if cleaned_kind not in {"license", "service", "flat_fee"}:
-            raise ValueError("Bitte eine gueltige Katalogart auswaehlen.")
+            raise ValueError("Bitte eine gültige Katalogart auswählen.")
         cleaned_name = required_text(name, "Name")
         cleaned_datev_account = required_text(datev_account, "DATEV-Konto")
         default_rate_cents = 0
@@ -8482,7 +8645,7 @@ def update_catalog_type(
         cleaned_name = required_text(name, "Name")
         cleaned_datev_account = required_text(datev_account, "DATEV-Konto")
         if active not in {"0", "1"}:
-            raise ValueError("Bitte einen gueltigen Status auswaehlen.")
+            raise ValueError("Bitte einen gültigen Status auswählen.")
     except ValueError as exc:
         form_values = {
             "id": type_id,
@@ -8525,7 +8688,7 @@ def update_catalog_type(
                 type_id,
                 form_values,
                 usage_count,
-                "Die Art kann nur geaendert werden, solange der Katalogeintrag nicht genutzt wird.",
+                "Die Art kann nur geändert werden, solange der Katalogeintrag nicht genutzt wird.",
                 status_code=400,
             )
         duplicate_id = type_id if target_kind == current_kind else None
@@ -8678,7 +8841,7 @@ def update_license_type(
         cleaned_name = required_text(name, "Name")
         cleaned_datev_account = required_text(datev_account, "DATEV-Konto")
         if active not in {"0", "1"}:
-            raise ValueError("Bitte einen gueltigen Status auswaehlen.")
+            raise ValueError("Bitte einen gültigen Status auswählen.")
     except ValueError as exc:
         return render(
             request,
@@ -8863,7 +9026,7 @@ def update_service_type(
         cleaned_datev_account = required_text(datev_account, "DATEV-Konto")
         default_rate_cents = parse_rate_to_hourly_cents(default_hourly_rate or "0")
         if active not in {"0", "1"}:
-            raise ValueError("Bitte einen gueltigen Status auswaehlen.")
+            raise ValueError("Bitte einen gültigen Status auswählen.")
     except ValueError as exc:
         return render(
             request,
@@ -9034,7 +9197,7 @@ def update_flat_fee_type(
         cleaned_name = required_text(name, "Name")
         cleaned_datev_account = required_text(datev_account, "DATEV-Konto")
         if active not in {"0", "1"}:
-            raise ValueError("Bitte einen gueltigen Status auswaehlen.")
+            raise ValueError("Bitte einen gültigen Status auswählen.")
     except ValueError as exc:
         return render(
             request,
@@ -9155,65 +9318,60 @@ def finalize_invoice(
     invoice_id: int,
     datev_invoice_number: str = Form(""),
     datev_invoice_date: str = Form(""),
+    line_item_ids: list[int] | None = Form(None),
+    line_discount_kinds: list[str] | None = Form(None),
+    line_discount_units: list[str] | None = Form(None),
+    line_discount_values: list[str] | None = Form(None),
+    line_comments: list[str] | None = Form(None),
     user: dict[str, Any] = Depends(require_permission("billing.create")),
 ):
     form_values = {
         "datev_invoice_number": datev_invoice_number,
         "datev_invoice_date": datev_invoice_date,
     }
-    try:
-        cleaned_datev_invoice_number = datev_invoice_number.strip()
-        if not cleaned_datev_invoice_number:
-            raise ValueError("Bitte die DATEV-Rechnungsnummer eingeben.")
-        parsed_datev_invoice_date = parse_iso_date(datev_invoice_date)
-        if parsed_datev_invoice_date is None:
-            raise ValueError("Bitte das DATEV-Rechnungsdatum eingeben.")
-    except ValueError as exc:
-        context = invoice_detail_context(invoice_id)
-        context.update({"finalize_error": str(exc), "form": form_values})
-        return render(request, "invoice_detail.html", context, status_code=400)
+    return save_invoice_lines(
+        request, invoice_id, user, line_item_ids, line_discount_units, line_discount_values, line_comments,
+        kinds=line_discount_kinds,
+        finalize_form=form_values,
+    )
 
+
+def finalize_draft(connection, invoice_id: int, form: dict[str, str]) -> None:
+    cleaned_datev_invoice_number = form["datev_invoice_number"].strip()
+    if not cleaned_datev_invoice_number:
+        raise ValueError("Bitte die DATEV-Rechnungsnummer eingeben.")
+    parsed_datev_invoice_date = parse_iso_date(form["datev_invoice_date"])
+    if parsed_datev_invoice_date is None:
+        raise ValueError("Bitte das DATEV-Rechnungsdatum eingeben.")
     timestamp = now_iso()
-    with database.connect() as connection:
-        invoice = connection.execute("SELECT * FROM invoices WHERE id = ?", (invoice_id,)).fetchone()
-        if invoice is None:
-            raise HTTPException(status_code=404, detail="Rechnung nicht gefunden.")
-        if invoice["status"] != "draft":
-            return redirect_to(f"/invoices/{invoice_id}")
-        if (invoice["datev_invoice_number"] or invoice["datev_invoice_date"]) and not is_superadmin(user):
-            raise HTTPException(
-                status_code=403,
-                detail="Wieder geoeffnete DATEV-Rechnungen koennen nur von SuperAdmins finalisiert werden.",
-            )
-        connection.execute(
-            """
-            UPDATE invoices
-            SET status = 'finalized',
-                datev_invoice_number = ?,
-                datev_invoice_date = ?,
-                updated_at = ?
-            WHERE id = ?
-            """,
-            (
-                cleaned_datev_invoice_number,
-                parsed_datev_invoice_date.isoformat(),
-                timestamp,
-                invoice_id,
-            ),
+    connection.execute(
+        """
+        UPDATE invoices
+        SET status = 'finalized',
+            datev_invoice_number = ?,
+            datev_invoice_date = ?,
+            updated_at = ?
+        WHERE id = ?
+        """,
+        (
+            cleaned_datev_invoice_number,
+            parsed_datev_invoice_date.isoformat(),
+            timestamp,
+            invoice_id,
+        ),
+    )
+    connection.execute(
+        """
+        UPDATE service_time_entries
+        SET status = 'billed', invoice_id = ?, updated_at = ?
+        WHERE id IN (
+            SELECT time_entry_id
+            FROM invoice_time_entries
+            WHERE invoice_id = ?
         )
-        connection.execute(
-            """
-            UPDATE service_time_entries
-            SET status = 'billed', invoice_id = ?, updated_at = ?
-            WHERE id IN (
-                SELECT time_entry_id
-                FROM invoice_time_entries
-                WHERE invoice_id = ?
-            )
-            """,
-            (invoice_id, timestamp, invoice_id),
-        )
-    return redirect_to(f"/invoices/{invoice_id}")
+        """,
+        (invoice_id, timestamp, invoice_id),
+    )
 
 
 @app.get("/characteristics")
@@ -9251,7 +9409,7 @@ def create_characteristic_definition(
     _: dict[str, Any] = Depends(require_permission("characteristics.manage")),
 ):
     if target_type not in TARGET_TYPES or data_type not in DATA_TYPES:
-        raise HTTPException(status_code=400, detail="Ungueltige Charakteristik.")
+        raise HTTPException(status_code=400, detail="Ungültige Charakteristik.")
     try:
         cleaned_key = normalize_characteristic_key(key)
         cleaned_name = required_text(name, "Anzeigename")
@@ -9352,9 +9510,9 @@ def update_characteristic_definition(
         cleaned_key = normalize_characteristic_key(key)
         cleaned_name = required_text(name, "Anzeigename")
         if target_type not in TARGET_TYPES:
-            raise ValueError("Bitte ein gueltiges Zielobjekt auswaehlen.")
+            raise ValueError("Bitte ein gültiges Zielobjekt auswählen.")
         if data_type not in DATA_TYPES:
-            raise ValueError("Bitte einen gueltigen Datentyp auswaehlen.")
+            raise ValueError("Bitte einen gültigen Datentyp auswählen.")
     except ValueError as exc:
         return render(
             request,
@@ -9411,7 +9569,7 @@ def update_characteristic_definition(
                     "cancel_url": "/characteristics",
                     "form": form_values,
                     "target_locked": target_locked,
-                    "error": "Ein Merkmal mit diesem Schluessel existiert fuer dieses Zielobjekt bereits.",
+                    "error": "Ein Merkmal mit diesem Schlüssel existiert für dieses Zielobjekt bereits.",
                 },
                 status_code=400,
             )
@@ -9520,9 +9678,9 @@ def api_key_edit_context(user: dict[str, Any], key_id: int) -> dict[str, Any]:
                WHERE api_keys.id = ?""", (key_id,),
         ).fetchone()
         if key is None:
-            raise HTTPException(status_code=404, detail="API-Schluessel nicht gefunden.")
+            raise HTTPException(status_code=404, detail="API-Schlüssel nicht gefunden.")
         if key["revoked_at"]:
-            raise HTTPException(status_code=409, detail="Widerrufene API-Schluessel koennen nicht bearbeitet werden.")
+            raise HTTPException(status_code=409, detail="Widerrufene API-Schlüssel können nicht bearbeitet werden.")
         contract_ids = [row["contract_id"] for row in connection.execute(
             "SELECT contract_id FROM api_key_contracts WHERE api_key_id = ?", (key_id,),
         ).fetchall()]
@@ -9565,7 +9723,7 @@ def api_key_list_context(user: dict[str, Any]) -> dict[str, Any]:
         elif key["user_id"] is not None and not key["user_active"]:
             item.update(status="inactive", status_label="Benutzer inaktiv")
         elif not item["contracts"]:
-            item.update(status="inactive", status_label="Keine Vertraege")
+            item.update(status="inactive", status_label="Keine Verträge")
         items.append(item)
     return {"keys": items, "csrf_token": api_key_csrf_token(user)}
 
@@ -9610,12 +9768,12 @@ def update_api_key(
                 "SELECT expires_at, revoked_at FROM api_keys WHERE id = ?" + lock, (key_id,),
             ).fetchone()
             if key is None:
-                raise HTTPException(status_code=404, detail="API-Schluessel nicht gefunden.")
+                raise HTTPException(status_code=404, detail="API-Schlüssel nicht gefunden.")
             if key["revoked_at"]:
-                raise HTTPException(status_code=409, detail="Widerrufene API-Schluessel koennen nicht bearbeitet werden.")
+                raise HTTPException(status_code=409, detail="Widerrufene API-Schlüssel können nicht bearbeitet werden.")
             valid_ids = {row["id"] for row in connection.execute("SELECT id FROM contracts").fetchall()}
             if not set(contract_ids).issubset(valid_ids):
-                raise ValueError("Bitte nur gueltige Vertraege freigeben.")
+                raise ValueError("Bitte nur gültige Verträge freigeben.")
             expires_at = (key["expires_at"] if expires_on == api_key_expiry_date(key["expires_at"])
                           else parse_api_key_expiry(expires_on))
             connection.execute("UPDATE api_keys SET name = ?, expires_at = ? WHERE id = ?", (name, expires_at, key_id))
@@ -9652,7 +9810,7 @@ def create_api_key(
             raise ValueError("Bezeichnung darf maximal 120 Zeichen enthalten.")
         if owner_type == "account":
             if user_id not in {item["id"] for item in context["booking_users"]}:
-                raise ValueError("Bitte einen aktiven Benutzer mit Buchungsberechtigung auswaehlen.")
+                raise ValueError("Bitte einen aktiven Benutzer mit Buchungsberechtigung auswählen.")
             booking_name = None
         elif owner_type == "external":
             booking_name = required_text(booking_name, "Name des buchenden Benutzers")
@@ -9660,10 +9818,10 @@ def create_api_key(
                 raise ValueError("Der Name darf maximal 250 Zeichen enthalten.")
             user_id = None
         else:
-            raise ValueError("Bitte eine gueltige Benutzerzuordnung auswaehlen.")
+            raise ValueError("Bitte eine gültige Benutzerzuordnung auswählen.")
         contract_ids = sorted(set(contract_ids))
         if not contract_ids or not set(contract_ids).issubset({item["id"] for item in context["contracts"]}):
-            raise ValueError("Bitte mindestens einen gueltigen Vertrag freigeben.")
+            raise ValueError("Bitte mindestens einen gültigen Vertrag freigeben.")
         expires_at = parse_api_key_expiry(expires_on)
     except (ValueError, OverflowError) as exc:
         return render(request, "api_key_form.html", {**context, "error": str(exc)}, status_code=400)
@@ -9690,7 +9848,7 @@ def revoke_api_key(
     validate_api_key_csrf(csrf_token, user)
     with database.connect() as connection:
         if not connection.execute("SELECT id FROM api_keys WHERE id = ?", (key_id,)).fetchone():
-            raise HTTPException(status_code=404, detail="API-Schluessel nicht gefunden.")
+            raise HTTPException(status_code=404, detail="API-Schlüssel nicht gefunden.")
         connection.execute(
             "UPDATE api_keys SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL",
             (now_iso(), key_id),
@@ -9784,7 +9942,7 @@ def create_user(
             return render(
                 request,
                 "users.html",
-                {**user_management_context(), "error": "Ungueltige Rolle."},
+                {**user_management_context(), "error": "Ungültige Rolle."},
                 status_code=400,
             )
         duplicate = connection.execute(
@@ -9893,7 +10051,7 @@ def update_user(
         cleaned_username = required_text(username, "Benutzername")
         cleaned_full_name = required_text(full_name, "Name")
         if active not in {"0", "1"}:
-            raise ValueError("Bitte einen gueltigen Status auswaehlen.")
+            raise ValueError("Bitte einen gültigen Status auswählen.")
     except ValueError as exc:
         with database.connect() as connection:
             roles = connection.execute(
@@ -9957,7 +10115,7 @@ def update_user(
                     "cancel_url": "/users",
                     "form": form_values,
                     "roles": [dict(row) for row in roles],
-                    "error": "Bitte eine gueltige Rolle auswaehlen.",
+                    "error": "Bitte eine gültige Rolle auswählen.",
                 },
                 status_code=400,
             )

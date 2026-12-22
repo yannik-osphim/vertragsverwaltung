@@ -23,7 +23,8 @@
     if (controls.length === 0) {
       return cell.textContent.trim();
     }
-    return controls.map(function (control) {
+    var content = cell.querySelector("[data-cell-text]");
+    return (content ? content.textContent.trim() + " " : "") + controls.map(function (control) {
       if (control.tagName === "SELECT") {
         var selected = control.options[control.selectedIndex];
         return selected ? selected.textContent.trim() : control.value;
@@ -287,7 +288,7 @@
     var prev = document.createElement("button");
     prev.className = "button subtle";
     prev.type = "button";
-    prev.textContent = "Zurueck";
+    prev.textContent = "Zurück";
 
     var pageInfo = document.createElement("span");
 
@@ -433,7 +434,7 @@
 
       prev.disabled = state.page <= 1;
       next.disabled = state.page >= pageCount;
-      pageInfo.textContent = total + " Eintraege - Seite " + state.page + "/" + pageCount;
+      pageInfo.textContent = total + " Einträge - Seite " + state.page + "/" + pageCount;
       if (compactControls) {
         compactControls.sync(total, start, Math.min(end, total), pageCount);
         headerCells.forEach(function (header, index) {

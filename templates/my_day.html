@@ -1,0 +1,272 @@
+{% macro amounts(totals, signed=false) -%}
+  {% for currency, cents in totals.items() %}
+    <span>{{ '+' if signed and cents > 0 else '' }}{{ cents | money(currency) }}</span>
+  {% endfor %}
+{%- endmacro %}
+{% macro stage(key, label, icon) -%}
+  <a class="day-step" href="/?step={{ key }}{% if scope %}&amp;contract_id={{ scope }}{% endif %}#day-{{ key }}"
+     aria-controls="day-{{ key }}" {% if step == key %}aria-current="step"{% endif %}>
+    <span class="step-title"><i class="table-icon icon-{{ icon }}" aria-hidden="true"></i>{{ label }}</span>
+    {{ caller() }}
+    <i class="table-icon icon-next" aria-hidden="true"></i>
+  </a>
+{%- endmacro %}
+{% set review = has_permission('time.approve') %}
+{% set bill = has_permission('billing.create') %}
+<section class="my-day" aria-label="Mein Tag">
+  <nav class="day-steps" aria-label="Von der Freigabe zur Rechnung">
+    {% if review %}
+    {% call stage("freigaben", "Stunden freigeben", "clock-3") %}
+      <strong>{{ metrics.pending_hours | work_quantity(settings) }}</strong>
+      <small>{{ metrics.pending_count }} {{ 'Buchung' if metrics.pending_count == 1 else 'Buchungen' }}
+        {% if metrics.potential %} · <b>{{ amounts(metrics.potential, true) }}</b> nach Freigabe{% endif %}
+      </small>
+    {% endcall %}
+    {% endif %}
+    {% if bill %}
+    {% call stage("abrechnung", "Jetzt abrechenbar", "trending-up") %}
+      <strong>{{ amounts(metrics.ready) if metrics.ready else '0 Positionen' }}</strong>
+      <small>{% if billable_groups %}{{ metrics.billable_line_count }} {{ 'Position' if metrics.billable_line_count == 1 else 'Positionen' }} · {{ billable_groups | length }} {{ 'Vertrag' if billable_groups | length == 1 else 'Verträge' }}{% else %}Keine offenen Positionen{% endif %}</small>
+    {% endcall %}
+    {% call stage("entwuerfe", "Rechnungen finalisieren", "receipt-text") %}
+      <strong>{{ metrics.draft_invoice_count }} {{ 'Entwurf' if metrics.draft_invoice_count == 1 else 'Entwürfe' }}</strong>
+      <small>{% if metrics.draft_totals %}{{ amounts(metrics.draft_totals) }} netto{% elif invoices %}Freigabe durch Superadmin{% else %}Keine offenen Entwürfe{% endif %}</small>
+    {% endcall %}
+    {% endif %}
+  </nav>
+
+  <form class="day-scope" method="get" action="/">
+    <input type="hidden" name="step" value="{{ step }}">
+    <label for="day-contract"><i class="table-icon icon-filter" aria-hidden="true"></i>Vertrag</label>
+    <select name="contract_id" id="day-contract" data-label="Vertrag">
+      <option value="0">Alle Verträge</option>
+      {% for option in options %}
+      <option value="{{ option.id }}" {% if scope == option.id %}selected{% endif %}>{{ option.company_name }} · {{ option.contract_number }}</option>
+      {% endfor %}
+    </select>
+    <noscript><button class="button secondary">Filtern</button></noscript>
+  </form>
+
+  {% if review %}
+  <section class="day-panel" id="day-freigaben" aria-labelledby="review-title" tabindex="-1">
+    <div class="day-panel-heading">
+      <h2 id="review-title">Ausstehende Freigaben</h2>
+      <a class="day-link" href="/time-entries?entry_status=submitted">Alle Buchungen <i class="table-icon icon-arrow-up-right" aria-hidden="true"></i></a>
+    </div>
+    {% for group in reviews %}
+    <details class="day-group" {% if loop.first %}open{% endif %}>
+      <summary>
+        <i class="table-icon icon-next" aria-hidden="true"></i>
+        <input type="checkbox" class="day-check" data-group-check hidden
+               aria-label="Alle {{ group.entries | length }} Buchungen für {{ group.contract.contract_number }} auswählen">
+        <span>{{ group.contract.company_name }} <small>{{ group.contract.contract_number }}</small></span>
+        <span class="group-totals">{{ group.hours | work_quantity(settings) }}
+        {% if group.extra_cents %}<b>{{ '+' if group.extra_cents > 0 else '' }}{{ group.extra_cents | money(group.contract.currency) }}</b>{% endif %}
+        </span>
+      </summary>
+      {% for entry in group.entries %}
+      {% if loop.index == 3 and group.entries | length > 3 %}
+      <details class="day-more"><summary>Weitere {{ group.entries | length - 2 }} Buchungen</summary>
+      {% endif %}
+      {% set start = entry.start_date or entry.work_date %}
+      {% set end = entry.end_date or entry.work_date %}
+      <article class="day-entry">
+        <input type="checkbox" class="day-check" name="entry_ids" form="day-approvals"
+               value="{{ entry.id }}" data-hours="{{ entry.hours }}"
+               aria-label="{{ entry.user_name }} · {{ start | date_de }} · {{ entry.service_name }} auswählen">
+        <div>
+          <strong>{{ entry.user_name }}</strong>{% include "time_entry_source.html" %}
+          <small>{{ start | date_de }}{% if end != start %} bis {{ end | date_de }}{% endif %}</small>
+        </div>
+        <div>
+          <strong>{{ entry.service_name }}</strong>
+          {% if entry.flat_fee_id %}<span class="day-note">Pauschale · nur Controlling</span>
+          {% elif bill and not entry.billable_on_approval %}<span class="day-note">Aktuell nicht abrechenbar</span>{% endif %}
+          {% if entry.description %}<div class="rich-text-content compact">{{ entry.description | rich_text }}</div>{% endif %}
+        </div>
+        <strong class="day-quantity">{{ entry.hours | work_quantity(settings) }}</strong>
+        <form method="post" action="/time-entries/{{ entry.id }}/approve">
+          <input type="hidden" name="from_dashboard" value="true">
+          <input type="hidden" name="contract_id" value="{{ scope }}">
+          <button class="button secondary" type="submit" aria-label="Buchung von {{ entry.user_name }} vom {{ start | date_de }} freigeben">Freigeben</button>
+        </form>
+      </article>
+      {% endfor %}
+      {% if group.entries | length > 3 %}</details>{% endif %}
+    </details>
+    {% else %}
+    <p class="day-empty">Keine Buchungen zur Freigabe offen.</p>
+    {% endfor %}
+    {% if reviews %}
+    <form class="day-approvals" id="day-approvals" action="/time-entries/approve-selected" method="post"
+          data-unit="{{ settings.billing_rate_unit }}" data-workday="{{ settings.workday_hours }}">
+      <input type="hidden" name="contract_id" value="{{ scope }}">
+      <output aria-live="polite"></output>
+      <button class="button secondary" type="button" data-clear-entries hidden>Auswahl aufheben</button>
+      <button class="button primary" type="submit">Auswahl freigeben</button>
+    </form>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if bill %}
+  <section class="day-panel" id="day-abrechnung" aria-labelledby="billing-title" tabindex="-1">
+    <div class="day-panel-heading">
+      <h2 id="billing-title">Jetzt abrechnen</h2>
+      <a class="day-link" href="/billing{% if scope %}?contract_id={{ scope }}{% endif %}">Zur Abrechnung <i class="table-icon icon-arrow-up-right" aria-hidden="true"></i></a>
+    </div>
+    {% if billable_groups %}
+    <div class="table-wrap">
+      <table class="day-shortcuts" aria-labelledby="billing-title" data-search-label="Vertrag oder Leistung suchen">
+        <thead>
+          <tr>
+            <th>Unternehmen / Vertrag</th>
+            <th>Abrechenbare Positionen</th>
+            <th class="numeric">Netto</th>
+            <th data-sortable="false" class="numeric">Nächster Schritt</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for group in billable_groups %}
+          {% set contract = group.contract %}
+          <tr id="bill-row-{{ contract.id }}">
+            <td>
+              <strong>{{ contract.company_name }}</strong>
+              <a class="day-reference" href="/billing?contract_id={{ contract.id }}">{{ contract.contract_number }}</a>
+            </td>
+            <td>
+              <button type="button" class="day-picker-toggle" popovertarget="pick-{{ contract.id }}" hidden>
+                <span data-picked-count>{{ group.lines | length }} von {{ group.lines | length }}</span> Positionen
+                <i class="table-icon icon-chevron-down" aria-hidden="true"></i>
+              </button>
+              <div class="day-breakdown">
+                {% for kind, amount in group.by_type.items() %}
+                <span>{{ kind | item_type_label }} <strong data-kind-total="{{ kind }}">{{ amount | money(contract.currency) }}</strong></span>
+                {% endfor %}
+              </div>
+              {% if group.extra_cents is defined and group.extra_cents > 0 %}
+              <a class="day-link day-potential" href="/?step=freigaben&amp;contract_id={{ contract.id }}">
+                <i class="table-icon icon-clock-3" aria-hidden="true"></i>
+                Weitere {{ group.extra_cents | money(contract.currency) }} nach Freigabe
+                <i class="table-icon icon-arrow-up-right" aria-hidden="true"></i>
+              </a>
+              {% endif %}
+            </td>
+            <td class="numeric"><strong data-selected-total>{{ group.total_cents | money(contract.currency) }}</strong></td>
+            <td class="numeric"><a class="button secondary" href="/billing?contract_id={{ contract.id }}" data-dialog="bill-{{ contract.id }}" aria-haspopup="dialog">Abrechnen</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% for group in billable_groups %}
+    {% set contract = group.contract %}
+    <div class="billing-group-body day-billing" data-row="bill-row-{{ contract.id }}">
+      <div id="pick-{{ contract.id }}" popover class="day-picker" aria-label="Positionen für {{ contract.contract_number }}" hidden>
+        <div class="day-picker-head">
+          <label><input type="checkbox" class="day-check" data-all-lines>Alle Positionen</label>
+          <strong data-picker-total aria-live="polite"></strong>
+        </div>
+        <button type="button" class="button secondary" popovertarget="pick-{{ contract.id }}" popovertargetaction="hide">Fertig</button>
+      </div>
+      <dialog class="day-dialog day-bill-dialog" id="bill-{{ contract.id }}" aria-labelledby="bill-title-{{ contract.id }}">
+        <header>
+          <h3 id="bill-title-{{ contract.id }}">Positionen auswählen</h3>
+          <a href="/billing?contract_id={{ contract.id }}">{{ contract.company_name }} · {{ contract.contract_number }}</a>
+        </header>
+        <div class="day-lines">
+          {% for line in group.lines %}
+          <label class="day-line">
+            <input type="checkbox" name="selected_line_keys" value="{{ line.selection_key }}" data-cents="{{ line.amount_cents }}"
+                  data-kind="{{ line.item_type }}" data-parent-key="{{ line.depends_on_selection_key or '' }}" checked form="billing-form-{{ contract.id }}">
+            <span>
+              <strong>{{ line.item_type | item_type_label }} · {{ line.quantity_text }}</strong>
+              <span class="rich-text-content compact">{{ line.description | rich_text }}</span>
+            </span>
+            <strong>{{ line.amount_cents | money(contract.currency) }}</strong>
+          </label>
+          {% endfor %}
+        </div>
+        {% with shortcut = true %}{% include "billing_actions.html" %}{% endwith %}
+      </dialog>
+    </div>
+    {% endfor %}
+    {% else %}
+    <p class="day-empty">Heute sind keine Positionen abrechenbar.</p>
+    {% endif %}
+  </section>
+
+  <section class="day-panel" id="day-entwuerfe" aria-labelledby="drafts-title" tabindex="-1">
+    <div class="day-panel-heading">
+      <h2 id="drafts-title">Jetzt Rechnung finalisieren</h2>
+      <a class="day-link" href="/billing">Alle Rechnungen <i class="table-icon icon-arrow-up-right" aria-hidden="true"></i></a>
+    </div>
+    {% if invoices %}
+    <div class="table-wrap">
+      <table class="day-shortcuts" aria-labelledby="drafts-title" data-search-label="Entwurf oder Vertrag suchen">
+        <thead>
+          <tr>
+            <th>Unternehmen / Vertrag</th>
+            <th>Entwurf / Zeitraum</th>
+            <th>DATEV</th>
+            <th class="numeric">Netto</th>
+            <th data-sortable="false" class="numeric">Nächster Schritt</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for invoice in invoices %}
+          <tr data-start="{{ invoice.period_start }}" data-end="{{ invoice.period_end }}">
+            <td><strong>{{ invoice.company_name }}</strong><small class="day-reference">{{ invoice.contract_number }}</small></td>
+            <td>
+              <a href="/invoices/{{ invoice.id }}">{{ invoice.invoice_number }}</a>
+              <small class="day-reference">{{ invoice.period_start | date_de }} bis {{ invoice.period_end | date_de }}</small>
+            </td>
+            <td>
+              {% if not invoice.can_finalize %}Nur Superadmin
+              {% elif invoice.datev_invoice_number and invoice.datev_invoice_date %}DATEV-Daten prüfen
+              {% elif invoice.datev_invoice_number %}DATEV-Datum fehlt
+              {% elif invoice.datev_invoice_date %}DATEV-Nummer fehlt
+              {% else %}Nummer und Datum fehlen{% endif %}
+            </td>
+            <td class="numeric"><strong>{{ invoice.total_cents | money(invoice.currency) }}</strong></td>
+            <td class="numeric">
+              {% if invoice.can_finalize %}
+              <a class="button secondary" href="/invoices/{{ invoice.id }}" data-dialog="finish-{{ invoice.id }}" aria-haspopup="dialog">Finalisieren</a>
+              {% else %}
+              <a href="/invoices/{{ invoice.id }}">Ansehen</a>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% for invoice in invoices if invoice.can_finalize %}
+    <dialog class="day-dialog" id="finish-{{ invoice.id }}" aria-labelledby="finish-title-{{ invoice.id }}">
+      <header>
+        <h3 id="finish-title-{{ invoice.id }}">Rechnung finalisieren</h3>
+        <a href="/invoices/{{ invoice.id }}">{{ invoice.invoice_number }}</a> · {{ invoice.company_name }} · {{ invoice.contract_number }}
+        <strong>{{ invoice.total_cents | money(invoice.currency) }} netto</strong>
+      </header>
+      <form action="/invoices/{{ invoice.id }}/finalize" method="post">
+        <div class="day-datev">
+          <label>DATEV-Rechnungsnummer
+            <input name="datev_invoice_number" value="{{ invoice.datev_invoice_number or '' }}" required pattern=".*\S.*">
+          </label>
+          <label>DATEV-Rechnungsdatum
+            <input type="date" name="datev_invoice_date" value="{{ invoice.datev_invoice_date or '' }}" required>
+          </label>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="button secondary" data-close>Abbrechen</button>
+          <button type="submit" class="button primary">Rechnung finalisieren</button>
+        </div>
+      </form>
+    </dialog>
+    {% endfor %}
+    {% else %}
+    <p class="day-empty">Keine Rechnungen zu finalisieren.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+</section>

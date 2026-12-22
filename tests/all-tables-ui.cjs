@@ -135,7 +135,7 @@ const routes = ['/', '/companies', '/contracts', '/licenses', '/services', '/fla
     await invoice.locator('[data-line-discount-unit]').first().selectOption('percent');
     await invoice.locator('[data-line-discount-value]').first().fill('10');
     assert.match(await page.locator('[data-invoice-net]').textContent(), /11\.900/);
-    await invoice.getByRole('button', { name: 'Naechste Seite' }).click();
+    await invoice.getByRole('button', { name: 'Nächste Seite' }).click();
     assert.equal(await invoice.locator('[data-invoice-line]:visible').count(), 2);
     await openMenu(invoice.getByRole('button', { name: 'Filter', exact: true }));
     await invoice.getByRole('combobox', { name: 'Suchbereich', exact: true }).selectOption('2');
@@ -155,7 +155,9 @@ const routes = ['/', '/companies', '/contracts', '/licenses', '/services', '/fla
     await page.screenshot({ path: path.join(os.tmpdir(), 'osphim-all-tables-invoice.png'), fullPage: true });
 
     await page.goto(base + '/licenses');
+    await page.locator('.user-menu summary').click();
     await page.locator('[data-theme-toggle]').click();
+    await page.keyboard.press('Escape');
     await page.locator('.row-action-trigger').first().scrollIntoViewIfNeeded();
     await page.waitForTimeout(100);
     await page.locator('.row-action-trigger').first().click();

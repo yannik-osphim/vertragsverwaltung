@@ -6,7 +6,7 @@
     <p class="eyebrow">Dynamisches Datenmodell</p>
     <h1>{{ form_title }}</h1>
   </div>
-  <a class="button subtle" href="{{ cancel_url }}">Zurueck</a>
+  <a class="button subtle" href="{{ cancel_url }}">Zurück</a>
 </section>
 
 {% if error %}
@@ -23,7 +23,7 @@
       <option value="{{ key }}" {% if form.target_type == key %}selected{% endif %}>{{ label }}</option>
       {% endfor %}
     </select>
-    <small>Das Zielobjekt kann nicht geaendert werden, solange Werte fuer dieses Merkmal existieren.</small>
+    <small>Das Zielobjekt kann nicht geändert werden, solange Werte für dieses Merkmal existieren.</small>
     {% else %}
     <select name="target_type" required>
       {% for key, label in target_types.items() %}
@@ -33,7 +33,7 @@
     {% endif %}
   </label>
   <label>
-    <span>Schluessel</span>
+    <span>Schlüssel</span>
     <input name="key" value="{{ form.key }}" required>
   </label>
   <label>

@@ -1,0 +1,14 @@
+<div class="invoice-adjustment">
+  <select name="line_discount_kinds" aria-label="Art der Anpassung zu Position {{ loop.index }}" data-line-discount-kind>
+    <option value="discount" {% if line.adjustment_kind == 'discount' %}selected{% endif %}>Rabatt</option>
+    <option value="surcharge" {% if line.adjustment_kind == 'surcharge' %}selected{% endif %}>Zuschlag</option>
+  </select>
+  <input id="adjustment-{{ line.id }}" name="line_discount_values" value="{{ line.adjustment_value }}"
+         placeholder="0" inputmode="decimal" aria-label="Wert zu Position {{ loop.index }}" data-line-discount-value>
+  <select name="line_discount_units" aria-label="Einheit zu Position {{ loop.index }}" data-line-discount-unit>
+    {% for key, label in line_discount_units.items() %}
+    <option value="{{ key }}" {% if line.discount_type == key %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+</div>
+<small class="muted" data-line-discount-amount aria-live="polite">{% if line.discount_cents %}{{ line.discount_cents | adjustment_money(invoice.currency) }}{% endif %}</small>

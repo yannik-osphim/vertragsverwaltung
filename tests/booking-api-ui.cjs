@@ -30,11 +30,13 @@ const { chromium } = require('playwright');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.screenshot({ path: path.join(os.tmpdir(), 'osphim-api-key-mobile.png'), fullPage: true });
     await assertContained();
+    await page.locator('.user-menu summary').click();
     await page.locator('[data-theme-toggle]').click();
+    await page.keyboard.press('Escape');
     await page.screenshot({ path: path.join(os.tmpdir(), 'osphim-api-key-mobile-dark.png'), fullPage: true });
     await Promise.all([
       page.waitForURL(baseUrl + '/api-keys'),
-      page.getByRole('button', { name: 'Schluessel erstellen', exact: true }).click(),
+      page.getByRole('button', { name: 'Schlüssel erstellen', exact: true }).click(),
     ]);
     assert(await page.locator('.secret-value').isVisible());
     await assertContained();
@@ -73,7 +75,7 @@ const { chromium } = require('playwright');
       await assertContained();
       await page.screenshot({ path: path.join(os.tmpdir(), `osphim-api-external-${width}.png`), fullPage: true });
     }
-    await page.getByRole('button', { name: 'Schluessel erstellen', exact: true }).click();
+    await page.getByRole('button', { name: 'Schlüssel erstellen', exact: true }).click();
     await page.waitForURL(baseUrl + '/api-keys');
     const secret = await page.locator('.secret-value').textContent();
     const booking = await page.request.post(baseUrl + '/create-booking', {
@@ -98,7 +100,7 @@ const { chromium } = require('playwright');
       await assertContained();
       await page.screenshot({ path: path.join(os.tmpdir(), `osphim-api-edit-${width}.png`), fullPage: true });
     }
-    await page.getByRole('button', { name: 'Aenderungen speichern', exact: true }).click();
+    await page.getByRole('button', { name: 'Änderungen speichern', exact: true }).click();
     await page.waitForURL(baseUrl + '/api-keys?saved=true');
     const getServices = number => page.request.post(baseUrl + '/get-services', {
       headers: { 'X-API-Key': secret }, data: { contract_number: number },
@@ -109,11 +111,11 @@ const { chromium } = require('playwright');
     await page.getByRole('link', { name: 'Bearbeiten', exact: true }).click();
     await page.locator('[name="contract_ids"][value="1"]').uncheck();
     await page.locator('[name="contract_ids"][value="2"]').uncheck();
-    await page.getByRole('button', { name: 'Aenderungen speichern', exact: true }).click();
+    await page.getByRole('button', { name: 'Änderungen speichern', exact: true }).click();
     await page.waitForURL(baseUrl + '/api-keys?saved=true');
     assert.equal((await getServices('C-100')).status(), 404);
     assert.equal((await getServices('C-SECRET')).status(), 404);
-    assert.match(await externalRow.textContent(), /Keine Vertraege/);
+    assert.match(await externalRow.textContent(), /Keine Verträge/);
     assert.equal(await page.locator('.secret-value').count(), 0);
     console.log('Desktop/mobile layout, account/external keys, booking, editing filtered grants, immediate access changes and revocation: OK');
     console.log('Screenshots: ' + os.tmpdir());

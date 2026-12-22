@@ -49,7 +49,7 @@
       {% endfor %}
     </select>
   </label>
-  <p class="field-hint span-2">Beim Speichern wird automatisch ein zufaelliges 64-Zeichen-Passwort generiert und einmalig angezeigt.</p>
+  <p class="field-hint span-2">Beim Speichern wird automatisch ein zufälliges 64-Zeichen-Passwort generiert und einmalig angezeigt.</p>
   <div class="form-actions span-2">
     <button class="button primary" type="submit">Benutzer anlegen</button>
   </div>
@@ -122,9 +122,9 @@
             {% if role.name == 'admin' %}
             Voller Zugriff auf alle Seiten, alle Verwaltungsfunktionen und alle CRUD-Aktionen.
             {% elif role.name == 'manager' %}
-            Zugriff auf Stammdaten, Vertraege, Stunden und Rechnungen; kein Zugriff auf Analytics oder Verwaltung.
+            Zugriff auf Stammdaten, Verträge, Stunden und Rechnungen; kein Zugriff auf Analytics oder Verwaltung.
             {% elif role.name == 'consultant' %}
-            Nur Erfassung eigener Dienstleistungsstunden fuer Unternehmen und Vertraege.
+            Nur Erfassung eigener Dienstleistungsstunden für Unternehmen und Verträge.
             {% endif %}
           </td>
         </tr>

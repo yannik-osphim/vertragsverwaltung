@@ -19,7 +19,7 @@
     }
     var message = form.dataset.confirmMessage || "";
     if (!message && isDeleteAction(form)) {
-      message = "Soll dieser Eintrag wirklich geloescht werden?";
+      message = "Soll dieser Eintrag wirklich gelöscht werden?";
     }
     if (!message) {
       return;

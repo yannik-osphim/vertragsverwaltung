@@ -18,7 +18,7 @@
 <section class="analytics-band">
   <div class="section-title">
     <h2>Monatsverlauf Umsatz {{ year }}</h2>
-    <span class="muted">Finalisierte Umsaetze nach DATEV-Rechnungsdatum</span>
+    <span class="muted">Finalisierte Umsätze nach DATEV-Rechnungsdatum</span>
   </div>
   <div class="chart-canvas-wrap">
     <canvas data-analytics-chart="revenue-trend"></canvas>
@@ -28,7 +28,7 @@
 <section class="analytics-band">
   <div class="section-title">
     <h2>Umsatzbestandteile {{ year }}</h2>
-    <span class="muted">Nach DATEV-Rechnungsdatum: Lizenzen, Dienstleistungen, Pauschalen und variable Kostensaetze</span>
+    <span class="muted">Nach DATEV-Rechnungsdatum: Lizenzen, Dienstleistungen, Pauschalen und variable Kostensätze</span>
   </div>
   <div class="chart-canvas-wrap">
     <canvas data-analytics-chart="revenue-components"></canvas>
@@ -38,7 +38,7 @@
 <section class="analytics-band">
   <div class="section-title">
     <h2>Jahresvergleich Umsatz</h2>
-    <span class="muted">{{ year - 1 }} und {{ year }} je Monat, Differenz auf Sekundaerachse</span>
+    <span class="muted">{{ year - 1 }} und {{ year }} je Monat, Differenz auf Sekundärachse</span>
   </div>
   <div class="chart-canvas-wrap tall">
     <canvas data-analytics-chart="year-comparison"></canvas>
@@ -48,7 +48,7 @@
 <section class="analytics-band">
   <div class="section-title">
     <h2>MRR und ARR</h2>
-    <span class="muted">Monatliche Sicht auf aktive Lizenzvertraege, ARR auf Sekundaerachse</span>
+    <span class="muted">Monatliche Sicht auf aktive Lizenzverträge, ARR auf Sekundärachse</span>
   </div>
   <div class="chart-canvas-wrap">
     <canvas data-analytics-chart="recurring-revenue"></canvas>
@@ -78,7 +78,7 @@
 <section class="analytics-band">
   <div class="section-title">
     <h2>Rechnungen pro Monat</h2>
-    <span class="muted">Anzahl als Linie, durchschnittliche Rechnungssumme auf Sekundaerachse</span>
+    <span class="muted">Anzahl als Linie, durchschnittliche Rechnungssumme auf Sekundärachse</span>
   </div>
   <div class="chart-canvas-wrap">
     <canvas data-analytics-chart="invoice-activity"></canvas>
@@ -87,8 +87,8 @@
 
 <section class="analytics-band">
   <div class="section-title">
-    <h2>Rabatte pro Monat</h2>
-    <span class="muted">Summe der auf finalisierte Rechnungen gepflegten Rabatte nach DATEV-Rechnungsdatum</span>
+    <h2>Rabatte und Zuschläge pro Monat</h2>
+    <span class="muted">Monatlicher Saldo nach DATEV-Rechnungsdatum</span>
   </div>
   <div class="chart-canvas-wrap">
     <canvas data-analytics-chart="discounts"></canvas>
@@ -126,5 +126,5 @@
 </section>
 <script id="analytics-chart-data" type="application/json">{{ analytics_charts | tojson }}</script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
-<script src="/static/analytics-charts.js"></script>
+<script src="/static/analytics-charts.js?v=3"></script>
 {% endblock %}

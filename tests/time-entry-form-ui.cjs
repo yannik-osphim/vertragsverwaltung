@@ -50,7 +50,9 @@ const { chromium } = require('playwright');
     await editor.fill('Analyse der Prozessparameter und Abstimmung mit dem Produktionsteam.');
     await contained();
     await page.screenshot({ path: path.join(os.tmpdir(), 'osphim-time-entry-desktop-light.png'), fullPage: true });
+    await page.locator('.user-menu summary').click();
     await page.locator('[data-theme-toggle]').click();
+    await page.keyboard.press('Escape');
     await page.screenshot({ path: path.join(os.tmpdir(), 'osphim-time-entry-desktop-dark.png'), fullPage: true });
 
     // The description is searchable even when it is not part of the item's name.
@@ -71,7 +73,9 @@ const { chromium } = require('playwright');
     await page.evaluate(() => scrollTo(0, 0));
     await contained();
     await page.screenshot({ path: path.join(os.tmpdir(), 'osphim-time-entry-mobile-dark.png'), fullPage: true });
+    await page.locator('.user-menu summary').click();
     await page.locator('[data-theme-toggle]').click();
+    await page.keyboard.press('Escape');
     await page.screenshot({ path: path.join(os.tmpdir(), 'osphim-time-entry-mobile-light.png'), fullPage: true });
     await page.setViewportSize({ width: 768, height: 1024 });
     await contained();
@@ -102,7 +106,7 @@ const { chromium } = require('playwright');
     await page.locator('[name="hours"]').fill('1,25');
     await Promise.all([
       page.waitForURL(baseUrl + '/time-entries'),
-      page.getByRole('button', { name: 'Aenderungen speichern', exact: true }).click(),
+      page.getByRole('button', { name: 'Änderungen speichern', exact: true }).click(),
     ]);
     assert.match(await page.locator('tbody').textContent(), /1,25 AT/);
     assert.deepEqual(errors, []);

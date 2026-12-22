@@ -1,14 +1,14 @@
 {% extends "base.html" %}
-{% block title %}API-Schluessel - Vertragsverwaltung{% endblock %}
+{% block title %}API-Schlüssel - Vertragsverwaltung{% endblock %}
 {% block content %}
 <section class="page-heading">
-  <div><p class="eyebrow">Verwaltung</p><h1>API-Schluessel</h1></div>
-  <a class="button primary" href="/api-keys/new">Schluessel anlegen</a>
+  <div><p class="eyebrow">Verwaltung</p><h1>API-Schlüssel</h1></div>
+  <a class="button primary" href="/api-keys/new">Schlüssel anlegen</a>
 </section>
-{% if saved %}<div class="alert success-alert" role="status">API-Schluessel aktualisiert.</div>{% endif %}
+{% if saved %}<div class="alert success-alert" role="status">API-Schlüssel aktualisiert.</div>{% endif %}
 {% if new_key %}
 <section class="analytics-band generated-secret" role="status">
-  <h2>Neuer API-Schluessel</h2>
+  <h2>Neuer API-Schlüssel</h2>
   <p class="muted">Nur jetzt sichtbar. Vertraulich aufbewahren.</p>
   <code class="secret-value">{{ new_key }}</code>
 </section>
@@ -17,7 +17,7 @@
   <div class="table-wrap">
     <table>
       <thead><tr>
-        <th>Bezeichnung</th><th>Benutzer</th><th>Vertraege</th><th>Erstellt</th>
+        <th>Bezeichnung</th><th>Benutzer</th><th>Verträge</th><th>Erstellt</th>
         <th>Ablauf</th><th>Zuletzt genutzt</th><th>Status</th><th>Aktion</th>
       </tr></thead>
       <tbody>
@@ -36,7 +36,7 @@
               <summary class="row-action-trigger" aria-label="Aktionen" title="Aktionen">...</summary>
               <div class="row-action-list">
                 <a class="button secondary" href="/api-keys/{{ item.id }}/edit">Bearbeiten</a>
-                <form method="post" action="/api-keys/{{ item.id }}/revoke" data-confirm-message="API-Schluessel unwiderruflich sperren?">
+                <form method="post" action="/api-keys/{{ item.id }}/revoke" data-confirm-message="API-Schlüssel unwiderruflich sperren?">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                   <button class="button danger" type="submit">Widerrufen</button>
                 </form>
@@ -45,7 +45,7 @@
             {% else %}<span class="muted">-</span>{% endif %}
           </td>
         </tr>
-        {% else %}<tr><td colspan="8" class="empty">Keine API-Schluessel vorhanden.</td></tr>{% endfor %}
+        {% else %}<tr><td colspan="8" class="empty">Keine API-Schlüssel vorhanden.</td></tr>{% endfor %}
       </tbody>
     </table>
   </div>

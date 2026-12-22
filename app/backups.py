@@ -17,9 +17,9 @@ from .security import create_session_token, read_session_token
 
 
 SNAPSHOT_NAME = re.compile(r"snapshot-\d{8}T\d{6}Z-[a-zA-Z0-9]{6}")
-FILES = {"database.dump": "Datenbank", "uploads.tar.gz": "Dokumente und Logos", "SHA256SUMS": "Pruefsummen", "manifest.txt": "Metadaten"}
+FILES = {"database.dump": "Datenbank", "uploads.tar.gz": "Dokumente und Logos", "SHA256SUMS": "Prüfsummen", "manifest.txt": "Metadaten"}
 DEFAULTS = {"enabled": 1, "interval_seconds": 86400, "retention_days": 14, "retry_seconds": 300, "timeout_seconds": 3600}
-STATE_LABELS = {"idle": "Bereit", "running": "Sicherung laeuft", "failed": "Letzte Sicherung fehlgeschlagen"}
+STATE_LABELS = {"idle": "Bereit", "running": "Sicherung läuft", "failed": "Letzte Sicherung fehlgeschlagen"}
 REQUEST_LABELS = {"queued": "Angefordert", "running": "In Bearbeitung", "success": "Abgeschlossen", "failed": "Fehlgeschlagen"}
 
 
@@ -81,11 +81,11 @@ def snapshot_path(name: str) -> Path:
     root = backup_dir().resolve()
     path = root / name
     if not SNAPSHOT_NAME.fullmatch(name) or path.is_symlink() or not path.is_dir():
-        raise ValueError("Ungueltige Sicherung.")
+        raise ValueError("Ungültige Sicherung.")
     for filename in (*FILES, "completed-at"):
         candidate = path / filename
         if candidate.is_symlink() or not candidate.is_file() or candidate.resolve().parent != path:
-            raise ValueError("Unvollstaendige Sicherung.")
+            raise ValueError("Unvollständige Sicherung.")
     return path
 
 
@@ -127,12 +127,12 @@ def page_context(user: dict) -> dict:
     with database.connect() as connection:
         values = read_values(connection)
     config = settings_from(values)
-    items, storage_error = snapshots() if managed() else ([], "Backup-Verwaltung ist fuer diese Installation nicht aktiviert.")
+    items, storage_error = snapshots() if managed() else ([], "Backup-Verwaltung ist für diese Installation nicht aktiviert.")
     state = status_context(values)
     next_due = items[0]["completed"] + config["interval_seconds"] if items else None
     return {**state, "backup_config": config, "snapshots": items, "storage_error": storage_error, "managed": managed(),
             "latest": items[0]["created"] if items else "Noch keine Sicherung",
-            "next_due": (time_label(next_due) if next_due and next_due > time.time() else "Faellig") if config["enabled"] else "Pausiert",
+            "next_due": (time_label(next_due) if next_due and next_due > time.time() else "Fällig") if config["enabled"] else "Pausiert",
             "total_size": size_label(sum(item["bytes"] for item in items)), "download_files": FILES,
             "form": {"enabled": config["enabled"], "interval_hours": config["interval_seconds"] / 3600,
                      "retention_days": config["retention_days"], "retry_minutes": config["retry_seconds"] / 60,
@@ -195,7 +195,7 @@ def create_router(render, require_superadmin) -> APIRouter:
             if not state["worker_online"]:
                 error = "Der Backup-Dienst ist nicht erreichbar. Es wurde keine Sicherung angefordert."
             elif state["busy"]:
-                error = "Eine Sicherung ist bereits angefordert oder laeuft."
+                error = "Eine Sicherung ist bereits angefordert oder läuft."
             else:
                 error = None
                 set_value(connection, "backup_request", json.dumps({"id": secrets.token_hex(16), "status": "queued", "requested_at": int(time.time()), "requested_by": user["id"]}))

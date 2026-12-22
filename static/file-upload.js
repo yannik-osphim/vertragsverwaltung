@@ -33,7 +33,7 @@
     zone.className = "file-dropzone";
     zone.setAttribute("role", "button");
     zone.setAttribute("tabindex", "0");
-    zone.setAttribute("aria-label", "Datei auswaehlen");
+    zone.setAttribute("aria-label", "Datei auswählen");
 
     var title = document.createElement("strong");
     var meta = document.createElement("span");
@@ -43,11 +43,11 @@
     function updateLabel() {
       var files = Array.prototype.slice.call(input.files || []);
       if (files.length) {
-        title.textContent = files.length === 1 ? files[0].name : files.length + " Dateien ausgewaehlt";
+        title.textContent = files.length === 1 ? files[0].name : files.length + " Dateien ausgewählt";
         meta.textContent = "Bereit zum Upload";
         zone.classList.add("has-file");
       } else {
-        title.textContent = "Datei hier ablegen oder auswaehlen";
+        title.textContent = "Datei hier ablegen oder auswählen";
         meta.textContent = acceptLabel(input.getAttribute("accept"));
         zone.classList.remove("has-file");
       }
